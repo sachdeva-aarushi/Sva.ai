@@ -1,0 +1,142 @@
+:root {
+  /* Light Theme Canvas & Cards */
+  --canvas: #F2F2F4;
+  --card-bg: #FFFFFF;
+  --card-bg-subtle: #F9FAFB;
+  --card-radius-sm: 16px;
+  --card-radius-md: 24px;
+  --card-radius-lg: 32px;
+
+  /* Greyscale Palette Tokens */
+  --color-white: #FFFFFF;
+  --color-black: #111315;
+  --color-grey-50: #F9FAFB;
+  --color-grey-100: #F3F4F6;
+  --color-grey-200: #E5E7EB;
+  --color-grey-300: #D1D5DB;
+  --color-grey-400: #9CA3AF;
+  --color-grey-500: #6B7280;
+  --color-grey-600: #4B5563;
+  --color-grey-700: #374151;
+  --color-grey-800: #1F2937;
+  --color-grey-900: #111315;
+
+  /* Semantic Borders & Dividers */
+  --border-color: #E5E7EB;
+  --border-subtle: #EEF0F2;
+  --border-strong: #D1D5DB;
+  --border-dark: #111315;
+
+  /* Typography Colors */
+  --text-primary: #111315;
+  --text-secondary: #525866;
+  --text-muted: #868C98;
+  --text-inverse: #FFFFFF;
+
+  /* Primary Button Tokens */
+  --btn-primary-bg: #111315;
+  --btn-primary-text: #FFFFFF;
+  --btn-primary-arrow-bg: rgba(255, 255, 255, 0.2);
+
+  /* Urgency Tokens */
+  --urgency-routine-bg: transparent;
+  --urgency-routine-border: #9CA3AF;
+  --urgency-routine-text: #111315;
+
+  --urgency-sameday-bg: #E5E7EB;
+  --urgency-sameday-border: #D1D5DB;
+  --urgency-sameday-text: #111315;
+
+  --urgency-immediate-bg: #111315;
+  --urgency-immediate-border: #111315;
+  --urgency-immediate-text: #FFFFFF;
+
+  /* Emergency Safety Exception */
+  --emergency-red: #DC2626;
+
+  /* Elevation */
+  --shadow-bento: 0 1px 3px 0 rgba(0, 0, 0, 0.02), 0 2px 8px -2px rgba(0, 0, 0, 0.03);
+  --shadow-bento-hover: 0 4px 16px -2px rgba(0, 0, 0, 0.05);
+
+  /* Hatching Gradients */
+  --hatch-line: #E5E7EB;
+  --hatch-bg: #FFFFFF;
+}
+
+/* Dark Theme Tokens (WCAG AA compliant, subtle darks: no pure black) */
+.dark {
+  --canvas: #202124;
+  --card-bg: #2B2C30;
+  --card-bg-subtle: #242528;
+
+  --color-white: #FFFFFF;
+  --color-black: #111315;
+
+  --border-color: #38393E;
+  --border-subtle: #2E2F34;
+  --border-strong: #4B4D54;
+  --border-dark: #ECECEC;
+
+  --text-primary: #ECECEC;
+  --text-secondary: #A0A3AB;
+  --text-muted: #6E717A;
+  --text-inverse: #111315;
+
+  --btn-primary-bg: #ECECEC;
+  --btn-primary-text: #111315;
+  --btn-primary-arrow-bg: rgba(0, 0, 0, 0.15);
+
+  --urgency-routine-bg: transparent;
+  --urgency-routine-border: #4B4D54;
+  --urgency-routine-text: #ECECEC;
+
+  --urgency-sameday-bg: #38393E;
+  --urgency-sameday-border: #4B4D54;
+  --urgency-sameday-text: #ECECEC;
+
+  --urgency-immediate-bg: #ECECEC;
+  --urgency-immediate-border: #ECECEC;
+  --urgency-immediate-text: #111315;
+
+  --shadow-bento: 0 1px 3px 0 rgba(0, 0, 0, 0.2), 0 2px 8px -2px rgba(0, 0, 0, 0.3);
+  --shadow-bento-hover: 0 4px 16px -2px rgba(0, 0, 0, 0.4);
+
+  --hatch-line: #38393E;
+  --hatch-bg: #2B2C30;
+}
+
+/* Hatching utilities for greyscale charts and progress tracks */
+.bg-hatch-diagonal {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    var(--hatch-line),
+    var(--hatch-line) 4px,
+    var(--hatch-bg) 4px,
+    var(--hatch-bg) 8px
+  );
+}
+
+.bg-hatch-subtle {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(128, 128, 128, 0.12),
+    rgba(128, 128, 128, 0.12) 3px,
+    transparent 3px,
+    transparent 7px
+  );
+}
+
+/* Inverted Notched Corner Utility */
+.notched-corner-bottom-left {
+  position: relative;
+}
+.notched-corner-bottom-left::after {
+  content: '';
+  position: absolute;
+  bottom: -24px;
+  left: 0;
+  width: 24px;
+  height: 24px;
+  background: radial-gradient(circle at 100% 100%, transparent 24px, var(--card-bg) 24px);
+  pointer-events: none;
+}
