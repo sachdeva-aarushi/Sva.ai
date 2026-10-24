@@ -42,9 +42,8 @@ def test_send_caregiver_invite_success(twilio_env):
         kwargs = mock_client.messages.create.call_args[1]
         assert kwargs["from_"] == "whatsapp:+14155238886"
         assert kwargs["to"] == "whatsapp:+917372508034"
-        assert kwargs["content_sid"] == "HXb5b62575e6e4ff6129ad7c8efe1f983e"
-        assert "Priya Sharma" in kwargs["content_variables"]
-        assert "Your appointment details are ready" in kwargs["content_variables"]
+        assert "Reply: ACCEPT match-uuid-123 or DECLINE match-uuid-123" in kwargs["body"]
+        assert "Priya Sharma" in kwargs["body"]
 
 
 def test_send_caregiver_invite_missing_env(monkeypatch):
@@ -101,9 +100,8 @@ def test_send_patient_confirmation_success(twilio_env):
         kwargs = mock_client.messages.create.call_args[1]
         assert kwargs["from_"] == "whatsapp:+14155238886"
         assert kwargs["to"] == "whatsapp:+919999999999"
-        assert kwargs["content_sid"] == "HXb5b62575e6e4ff6129ad7c8efe1f983e"
-        assert "Daadi Devi" in kwargs["content_variables"]
-        assert "Your caregiver Priya Sharma is 2.5km away" in kwargs["content_variables"]
+        assert "Your caregiver Priya Sharma has accepted your request and is on the way" in kwargs["body"]
+        assert "Daadi Devi" in kwargs["body"]
 
 
 @pytest.mark.asyncio

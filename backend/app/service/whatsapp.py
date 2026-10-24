@@ -80,14 +80,11 @@ def send_whatsapp_caregiver_invite(
 
         client = Client(account_sid, auth_token)
 
+        body = f"Hi {caregiver_name}! New care request on SVA.ai.\n\nPatient: {patient_name}\nCare type: {care_type}\nCity: {city}\nUrgency: {urgency}\n\nReply: ACCEPT {match_id} or DECLINE {match_id}"
         message = client.messages.create(
             from_=from_number,
             to=to_number,
-            content_sid="HXb5b62575e6e4ff6129ad7c8efe1f983e",
-            content_variables=json.dumps({
-                "1": caregiver_name,
-                "2": "Your appointment details are ready",
-            }),
+            body=body,
         )
 
         logger.info(f"WhatsApp sent: {message.sid}")
@@ -127,14 +124,11 @@ def send_whatsapp_patient_confirmation(
 
         client = Client(account_sid, auth_token)
 
+        body = f"Hi {patient_name}! Your caregiver {caregiver_name} has accepted your request and is on the way. SVA.ai"
         message = client.messages.create(
             from_=from_number,
             to=to_number,
-            content_sid="HXb5b62575e6e4ff6129ad7c8efe1f983e",
-            content_variables=json.dumps({
-                "1": patient_name,
-                "2": f"Your caregiver {caregiver_name} is {distance_km}km away",
-            }),
+            body=body,
         )
 
         logger.info(f"WhatsApp sent: {message.sid}")
