@@ -2,8 +2,11 @@ import sys
 from pathlib import Path
 
 root_dir = Path(__file__).resolve().parent
-for p in [str(root_dir), str(root_dir / "backend"), str(root_dir / "backend" / "app")]:
+backend_dir = root_dir / "backend"
+backend_app_dir = backend_dir / "app"
+
+for p in [str(root_dir), str(backend_dir), str(backend_app_dir)]:
     if p not in sys.path:
         sys.path.insert(0, p)
 
-from backend.app.main import app  # noqa: F401
+from app.main import app  # noqa: F401
