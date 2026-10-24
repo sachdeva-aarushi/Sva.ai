@@ -1,5 +1,5 @@
 import re
-from typing import List, Dict, Any, Optional
+from typing import List
 from app.domain.models import SymptomItem
 from app.integrations.ai.symptom_extractor import ISymptomExtractor
 

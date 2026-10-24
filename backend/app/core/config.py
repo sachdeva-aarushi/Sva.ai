@@ -1,6 +1,4 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from typing import List
-from pydantic import Field
 
 
 class Settings(BaseSettings):
@@ -35,11 +33,11 @@ class Settings(BaseSettings):
     # Safety & Triage
     EMERGENCY_PHONE_NUMBER: str = "108"
 
-    # API Keys / Integrations (placeholders)
-    ANTHROPIC_API_KEY: str = ""
-    SARVAM_API_KEY: str = ""
-    EXOTEL_API_KEY: str = ""
-    META_WHATSAPP_TOKEN: str = ""
+    # Green API WhatsApp Configuration
+    GREEN_API_INSTANCE: str = ""
+    GREEN_API_TOKEN: str = ""
+    OVERRIDE_CAREGIVER_PHONE: str = ""
+    CAREGIVER_WHATSAPP_TO: str = ""
     TINYFISH_API_KEY: str = ""
 
     # Feature flags

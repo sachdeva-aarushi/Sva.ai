@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from typing import List, Optional, Dict
+from typing import List, Optional
 from app.domain.models import (
     PatientCase,
     TriageAssessment,
@@ -9,7 +9,7 @@ from app.domain.models import (
     Booking,
     OutboxMessage,
 )
-from app.domain.enums import CareCategory, RequestStatus, CampaignStatus
+from app.domain.enums import CareCategory, RequestStatus
 
 
 class IPatientCaseRepository(ABC):

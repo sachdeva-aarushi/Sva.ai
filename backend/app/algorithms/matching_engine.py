@@ -1,4 +1,4 @@
-from typing import List, Tuple, Dict, Any, Optional
+from typing import List, Tuple, Optional
 from app.domain.models import (
     CaregiverProfile,
     MatchCandidate,
@@ -139,7 +139,7 @@ class CaregiverMatchingEngine:
         Evaluates language compatibility for Indian multilingual context.
         """
         pref = preferred_language.strip().lower()
-        caregiver_langs = [l.strip().lower() for l in caregiver.languages]
+        caregiver_langs = [lang.strip().lower() for lang in caregiver.languages]
 
         if pref in caregiver_langs:
             return 1.0

@@ -1,7 +1,7 @@
 from typing import List, Optional, Dict
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
-from app.domain.models import MatchCandidate, ScoreBreakdown
+from app.domain.models import ScoreBreakdown
 
 
 class MatchingWeightsOverride(BaseModel):

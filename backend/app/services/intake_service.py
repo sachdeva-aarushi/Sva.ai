@@ -3,7 +3,6 @@ from typing import Optional, List
 from datetime import datetime, timezone
 
 from app.domain.models import PatientCase, SymptomItem
-from app.domain.enums import IntakeChannel, CareCategory
 from app.schemas.intake import IntakeCreateRequest, IntakeUpdateRequest
 from app.repositories.base import IPatientCaseRepository
 from app.integrations.ai.symptom_extractor import ISymptomExtractor

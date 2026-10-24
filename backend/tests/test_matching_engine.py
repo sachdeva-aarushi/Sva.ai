@@ -1,8 +1,7 @@
 import pytest
-from datetime import datetime, timezone
 from app.algorithms.matching_engine import CaregiverMatchingEngine
-from app.domain.models import CaregiverProfile, PatientCase, SymptomItem
-from app.domain.enums import CareCategory, VerificationStatus, IntakeChannel
+from app.domain.models import CaregiverProfile
+from app.domain.enums import CareCategory, VerificationStatus
 
 
 @pytest.fixture

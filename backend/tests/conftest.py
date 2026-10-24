@@ -11,9 +11,8 @@ if backend_path not in sys.path:
 
 from app.main import app
 from app.api.deps import Container
-from app.domain.models import PatientCase, SymptomItem, CaregiverProfile
-from app.domain.enums import CareCategory, VerificationStatus, IntakeChannel
-from datetime import datetime, timezone
+from app.domain.models import PatientCase, SymptomItem
+from app.domain.enums import CareCategory, IntakeChannel
 
 
 @pytest.fixture
