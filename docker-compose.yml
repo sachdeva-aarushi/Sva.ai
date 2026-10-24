@@ -1,0 +1,88 @@
+version: "3.9"
+
+# ─────────────────────────────────────────────────────────────────────────────
+# sva.ai local development stack
+#
+# Usage:
+#   cp .env.example .env          # fill in secrets
+#   docker compose up --build     # start all services
+#   docker compose down -v        # stop and remove volumes
+#
+# Services:
+#   api      — FastAPI backend (hot-reload in dev, production image in ci)
+#   redis    — Async outbox job queue (future)
+#   worker   — Cron tick worker (calls /internal/tick every 30 s)
+# ─────────────────────────────────────────────────────────────────────────────
+
+x-sva-env: &sva-env
+  SUPABASE_URL: ${SUPABASE_URL}
+  SUPABASE_SERVICE_KEY: ${SUPABASE_SERVICE_KEY}
+  SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY}
+  REPOSITORY_BACKEND: ${REPOSITORY_BACKEND:-memory}
+  TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+  TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+  TWILIO_FROM_NUMBER: ${TWILIO_FROM_NUMBER:-}
+  TWILIO_WA_FROM: ${TWILIO_WA_FROM:-}
+  GREENAPI_INSTANCE_ID: ${GREENAPI_INSTANCE_ID:-}
+  GREENAPI_API_TOKEN: ${GREENAPI_API_TOKEN:-}
+  GREENAPI_WEBHOOK_SECRET: ${GREENAPI_WEBHOOK_SECRET:-}
+  GROQ_API_KEY: ${GROQ_API_KEY:-}
+  GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+  CRON_SECRET: ${CRON_SECRET:-dev-cron-secret}
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+
+services:
+  # ── API ──────────────────────────────────────────────────────────────────
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+    image: sva-api:local
+    container_name: sva_api
+    ports:
+      - "8000:8000"
+    environment:
+      <<: *sva-env
+    volumes:
+      # Hot-reload in dev: mount source over image copy
+      - ./backend/app:/app/app:ro
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # ── Worker (cron tick) ────────────────────────────────────────────────────
+  worker:
+    image: sva-api:local
+    container_name: sva_worker
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      <<: *sva-env
+    # Minimal shell loop calling internal tick endpoint every 30 s
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        while true; do
+          python -c "
+        import urllib.request, os, json
+        req = urllib.request.Request(
+            'http://api:8000/internal/tick',
+            headers={'X-Cron-Secret': os.environ.get('CRON_SECRET','')},
+            method='POST'
+        )
+        try:
+            urllib.request.urlopen(req, timeout=10)
+        except Exception as e:
+            print('tick error:', e)
+        "
+          sleep 30
+        done
+    restart: unless-stopped
+
+volumes: {}

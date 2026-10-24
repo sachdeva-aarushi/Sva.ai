@@ -1,0 +1,8 @@
+title: "Elder Fever and Cough Hinglish Dialogue"
+dialogue:
+  - user: "Papa ko do din se bukhar aur khansi hai"
+    expected_state: "INTAKE"
+  - user: "Saans lene me thodi takleef hai"
+    expected_state: "TRIAGE"
+  - user: "Nurse bhej do ghar par"
+    expected_state: "MATCHING"

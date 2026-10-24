@@ -105,6 +105,17 @@ async def health_check():
 app.include_router(api_router, prefix=settings.API_V1_STR)
 app.include_router(voice_router)
 
+# Include internal cron tick and webhooks
+from app.api.internal import router as internal_router
+from app.api.webhooks.twilio_voice import router as twilio_voice_webhook_router
+from app.api.webhooks.twilio_status import router as twilio_status_webhook_router
+from app.api.webhooks.whatsapp import router as whatsapp_webhook_router
+
+app.include_router(internal_router)
+app.include_router(twilio_voice_webhook_router)
+app.include_router(twilio_status_webhook_router)
+app.include_router(whatsapp_webhook_router)
+
 
 # -----------------------------------------------------------------------------
 # WhatsApp Webhook Endpoints

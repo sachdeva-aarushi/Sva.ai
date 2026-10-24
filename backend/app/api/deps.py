@@ -17,19 +17,51 @@ from app.services.discovery_service import DiscoveryService
 from app.services.matching_service import MatchingService
 from app.services.campaign_service import CampaignService
 from app.services.response_service import CaregiverResponseService
+import os
+from typing import Optional
+
 from app.services.booking_service import BookingService
 
 
 class Container:
-    def __init__(self):
-        # Repositories (In-Memory singletons for development)
-        self.case_repo = InMemoryPatientCaseRepository()
-        self.triage_repo = InMemoryTriageAssessmentRepository()
-        self.caregiver_repo = InMemoryCaregiverRepository()
-        self.campaign_repo = InMemoryMatchingCampaignRepository()
-        self.request_repo = InMemoryCaregiverRequestRepository()
-        self.booking_repo = InMemoryBookingRepository()
-        self.outbox_repo = InMemoryOutboxRepository()
+    def __init__(self, backend: Optional[str] = None, supabase_client=None):
+        self.backend = (backend or os.getenv("REPOSITORY_BACKEND", "memory")).lower().strip()
+        self.supabase_client = supabase_client
+
+        if self.backend == "supabase":
+            from app.repositories.supabase_repo import (
+                SupabasePatientCaseRepository,
+                SupabaseTriageAssessmentRepository,
+                SupabaseCaregiverRepository,
+                SupabaseMatchingCampaignRepository,
+                SupabaseCaregiverRequestRepository,
+                SupabaseBookingRepository,
+                SupabaseOutboxRepository,
+            )
+            client = self.supabase_client
+            self.case_repo = SupabasePatientCaseRepository(client=client)
+            self.triage_repo = SupabaseTriageAssessmentRepository(client=client)
+            self.caregiver_repo = SupabaseCaregiverRepository(client=client)
+            self.campaign_repo = SupabaseMatchingCampaignRepository(client=client)
+            self.request_repo = SupabaseCaregiverRequestRepository(client=client)
+            self.booking_repo = SupabaseBookingRepository(client=client)
+            self.outbox_repo = SupabaseOutboxRepository(client=client)
+
+            if self.supabase_client is not None:
+                for profile in MockCaregiverDiscoveryProvider.MOCK_FIXTURES:
+                    self.supabase_client.table("caregivers").upsert(profile.model_dump(mode="json")).execute()
+        else:
+            self.case_repo = InMemoryPatientCaseRepository()
+            self.triage_repo = InMemoryTriageAssessmentRepository()
+            self.caregiver_repo = InMemoryCaregiverRepository()
+            self.campaign_repo = InMemoryMatchingCampaignRepository()
+            self.request_repo = InMemoryCaregiverRequestRepository()
+            self.booking_repo = InMemoryBookingRepository()
+            self.outbox_repo = InMemoryOutboxRepository()
+
+            # Preload initial mock fixtures into in-memory caregiver repo
+            for profile in MockCaregiverDiscoveryProvider.MOCK_FIXTURES:
+                self.caregiver_repo._caregivers[profile.id] = profile.model_copy(deep=True)
 
         # External Integration Providers
         self.symptom_extractor = DeterministicSymptomExtractor()
@@ -63,6 +95,35 @@ class Container:
             messaging_provider=self.messaging_provider,
             caregiver_repo=self.caregiver_repo,
         )
+        # Emergency Providers
+        if os.getenv("TWILIO_ACCOUNT_SID") and self.backend == "supabase":
+            from app.integrations.telephony.twilio_provider import TwilioTelephony
+            self.telephony_provider = TwilioTelephony()
+        else:
+            from app.integrations.telephony.fake_provider import FakeTelephonyProvider
+            self.telephony_provider = FakeTelephonyProvider()
+
+        if os.getenv("GREEN_API_INSTANCE_ID"):
+            from app.integrations.messaging.greenapi_provider import GreenApiMessaging
+            self.emergency_messaging_provider = GreenApiMessaging()
+        elif os.getenv("TWILIO_ACCOUNT_SID") and self.backend == "supabase":
+            from app.integrations.messaging.twilio_wa_provider import TwilioWhatsAppMessaging
+            self.emergency_messaging_provider = TwilioWhatsAppMessaging()
+        else:
+            from app.integrations.messaging.fake_provider import FakeMessagingProvider
+            self.emergency_messaging_provider = FakeMessagingProvider()
+
+        from app.integrations.push.fake_provider import FakePushProvider
+        self.push_provider = FakePushProvider()
+
+        from app.services.emergency_service import EmergencyService
+        self.emergency_service = EmergencyService(
+            telephony_provider=self.telephony_provider,
+            messaging_provider=self.emergency_messaging_provider,
+            push_provider=self.push_provider,
+            supabase_client=self.supabase_client,
+        )
+
         self.booking_service = BookingService(
             booking_repo=self.booking_repo,
             campaign_repo=self.campaign_repo,
@@ -77,9 +138,12 @@ class Container:
             campaign_service=self.campaign_service,
         )
 
-        # Preload initial mock fixtures into caregiver repo
-        for profile in MockCaregiverDiscoveryProvider.MOCK_FIXTURES:
-            self.caregiver_repo._caregivers[profile.id] = profile.model_copy(deep=True)
+        from app.agents.orchestrator import Orchestrator
+        self.orchestrator = Orchestrator(
+            emergency_service=self.emergency_service,
+            matching_service=self.matching_service,
+            supabase_client=self.supabase_client,
+        )
 
 
 container = Container()
@@ -119,3 +183,7 @@ def get_request_repo():
 
 def get_outbox_repo():
     return container.outbox_repo
+
+
+def get_emergency_service():
+    return container.emergency_service

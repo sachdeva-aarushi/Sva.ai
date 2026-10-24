@@ -1,0 +1,57 @@
+# Clinical Skill Ontology mapping symptoms & care types to required competencies
+symptom_to_skills:
+  fever:
+    - vitals_monitoring
+    - infection_control
+  cough:
+    - respiratory_monitoring
+    - nebulization
+  wound:
+    - wound_dressing
+    - asepsis
+  injury:
+    - basic_trauma
+    - wound_dressing
+  iv_infusion:
+    - iv_infusion
+    - cannula_care
+    - medication_admin
+  post_op:
+    - post_op_care
+    - surgical_wound
+    - vitals_monitoring
+  catheter:
+    - catheter_care
+    - infection_control
+  elderly:
+    - elderly_care
+    - mobility_assistance
+    - fall_prevention
+  child:
+    - pediatric_care
+    - child_vitals
+  physiotherapy:
+    - physiotherapy
+    - mobility_support
+  mental_health:
+    - mental_health_counselling
+    - crisis_deescalation
+
+care_type_to_skills:
+  paramedic_home_visit:
+    - basic_trauma
+    - vitals_monitoring
+    - triage_assessment
+    - oxygen_admin
+  nurse:
+    - wound_dressing
+    - iv_infusion
+    - medication_admin
+    - catheter_care
+  gp_teleconsult:
+    - clinical_history_taking
+    - teleconsultation
+  specialist:
+    - specialist_evaluation
+  emergency_referral:
+    - emergency_protocol

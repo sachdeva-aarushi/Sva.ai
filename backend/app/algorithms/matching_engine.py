@@ -1,4 +1,8 @@
-from typing import List, Tuple, Optional
+import os
+from pathlib import Path
+from typing import List, Tuple, Optional, Dict, Any
+import yaml
+
 from app.domain.models import (
     CaregiverProfile,
     MatchCandidate,
@@ -9,12 +13,30 @@ from app.domain.enums import CareCategory, VerificationStatus
 from app.algorithms.distance import haversine_distance_km
 from app.core.config import settings
 
+# Load skill ontology and audience profiles data if available
+KNOWLEDGE_DIR = Path(__file__).resolve().parent.parent / "knowledge"
+SKILL_ONTOLOGY: Dict[str, Any] = {}
+AUDIENCE_PROFILES: Dict[str, Any] = {}
+
+try:
+    with open(KNOWLEDGE_DIR / "skill_ontology.yaml", "r", encoding="utf-8") as f:
+        SKILL_ONTOLOGY = yaml.safe_load(f) or {}
+except Exception:
+    pass
+
+try:
+    with open(KNOWLEDGE_DIR / "audience_profiles.yaml", "r", encoding="utf-8") as f:
+        AUDIENCE_PROFILES = yaml.safe_load(f) or {}
+except Exception:
+    pass
+
 
 class CaregiverMatchingEngine:
     """
     Deterministic multi-signal caregiver matching engine.
     Applies hard eligibility rules followed by weighted multi-criteria ranking:
-      score = 0.35*skill_match + 0.25*distance_score + 0.20*availability + 0.10*language_match + 0.10*rating
+      score = w_skill*skill_match + w_dist*distance_score + w_avail*availability + w_lang*language_match + w_rating*rating
+    Supports Bayesian rating, clinical skill ontology fit, and audience profile weight overrides.
     """
 
     def __init__(
@@ -25,6 +47,7 @@ class CaregiverMatchingEngine:
         weight_language: float = settings.WEIGHT_LANGUAGE,
         weight_rating: float = settings.WEIGHT_RATING,
         max_service_radius_km: float = settings.MAX_SERVICE_RADIUS_KM,
+        audience: Optional[str] = None,
     ):
         self.weight_skill = weight_skill
         self.weight_distance = weight_distance
@@ -32,6 +55,30 @@ class CaregiverMatchingEngine:
         self.weight_language = weight_language
         self.weight_rating = weight_rating
         self.max_service_radius_km = max_service_radius_km
+
+        # Apply per-audience weight overrides if specified
+        if audience and audience in AUDIENCE_PROFILES:
+            prof = AUDIENCE_PROFILES[audience]
+            self.weight_skill = prof.get("weight_skill", self.weight_skill)
+            self.weight_distance = prof.get("weight_distance", self.weight_distance)
+            self.weight_availability = prof.get("weight_availability", self.weight_availability)
+            self.weight_language = prof.get("weight_language", self.weight_language)
+            self.weight_rating = prof.get("weight_rating", self.weight_rating)
+
+    def compute_bayesian_rating(
+        self,
+        caregiver: CaregiverProfile,
+        m: float = 5.0,
+        c_prior: float = 4.2,
+    ) -> float:
+        """
+        Computes Bayesian smoothed rating: (v * R + m * C) / (v + m).
+        Normalizes to [0.0, 1.0].
+        """
+        v = float(getattr(caregiver, "total_visits", 10))
+        r = float(caregiver.rating)
+        bayesian = (v * r + m * c_prior) / (v + m)
+        return round(min(1.0, max(0.0, bayesian / 5.0)), 3)
 
     def evaluate_eligibility(
         self,
@@ -65,8 +112,8 @@ class CaregiverMatchingEngine:
                 f"Geographic distance {distance_km} km exceeds maximum service radius of {radius} km"
             )
 
-        # 3. Verification check
-        if caregiver.verification_status == VerificationStatus.UNVERIFIED:
+        # 3. Verification check (Hard gate: verified only)
+        if caregiver.verification_status != VerificationStatus.VERIFIED:
             exclusion_reasons.append("Caregiver credentials are unverified")
 
         is_eligible = len(exclusion_reasons) == 0
@@ -79,21 +126,38 @@ class CaregiverMatchingEngine:
         extracted_symptoms: List[str],
     ) -> float:
         """
-        Evaluates clinical and category alignment.
+        Evaluates clinical and category alignment using knowledge/skill_ontology.yaml.
         """
         if caregiver.care_category != target_category:
             return 0.0
 
         base_score = 0.8
-        # Check if caregiver skills match specific symptom keywords
         caregiver_skills_lower = [s.lower() for s in caregiver.skills]
-        symptom_matches = 0
+
+        # Gather required skills from ontology
+        required_skills = set()
+        symptom_map = SKILL_ONTOLOGY.get("symptom_to_skills", {})
         for sym in extracted_symptoms:
             sym_l = sym.lower()
-            if any(sym_l in skill or skill in sym_l for skill in caregiver_skills_lower):
-                symptom_matches += 1
+            for key, skills in symptom_map.items():
+                if key in sym_l or sym_l in key:
+                    required_skills.update(skills)
 
-        bonus = min(0.2, symptom_matches * 0.1)
+        # Calculate matching skills
+        matches = 0
+        for req in required_skills:
+            if any(req in cs or cs in req for cs in caregiver_skills_lower):
+                matches += 1
+
+        bonus = min(0.2, matches * 0.1) if required_skills else 0.0
+        # Check direct keyword matches as fallback
+        if not bonus:
+            for sym in extracted_symptoms:
+                sym_l = sym.lower()
+                if any(sym_l in skill or skill in sym_l for skill in caregiver_skills_lower):
+                    bonus += 0.1
+            bonus = min(0.2, bonus)
+
         return round(min(1.0, base_score + bonus), 3)
 
     def compute_distance_score(self, distance_km: float, max_radius_km: float) -> float:
@@ -154,13 +218,48 @@ class CaregiverMatchingEngine:
 
         return 0.0
 
-    def compute_rating_score(self, caregiver: CaregiverProfile) -> float:
+    def compute_rating_score(self, caregiver: CaregiverProfile, use_bayesian: bool = False) -> float:
         """
         Normalizes 5-star rating scale to [0.0, 1.0].
+        Optionally uses Bayesian smoothing.
         """
+        if use_bayesian:
+            return self.compute_bayesian_rating(caregiver)
         if caregiver.rating <= 0.0:
             return 0.0
         return round(min(1.0, caregiver.rating / 5.0), 3)
+
+    def compute_review_tags_score(self, tags: List[str]) -> float:
+        """
+        Computes score bonus from verified review tags.
+        """
+        positive_tags = {"punctual", "time par aaye", "patient", "polite", "professional", "gentle", "experienced"}
+        if not tags:
+            return 0.5
+        matches = sum(1 for t in tags if t.lower().strip() in positive_tags)
+        return round(min(1.0, 0.5 + 0.1 * matches), 3)
+
+    def compute_response_rate(self, caregiver: CaregiverProfile) -> float:
+        """
+        Estimates caregiver historical response rate (default 0.95).
+        """
+        return 0.95
+
+    def format_explanation_from_breakdown(
+        self,
+        caregiver: CaregiverProfile,
+        breakdown: ScoreBreakdown,
+        distance_km: float,
+        lang: str = "en",
+    ) -> str:
+        """
+        Builds explanation string from ScoreBreakdown using template without LLM.
+        """
+        dist_str = f"{distance_km:.1f} km away" if distance_km != float("inf") and distance_km >= 0 else "in your area"
+        slot_str = caregiver.available_slots[0] if caregiver.available_slots else "flexible timing"
+        if lang == "hi":
+            return f"{caregiver.name} {dist_str} हैं, {caregiver.rating:.1f}★ रेटिंग है और {slot_str} स्लॉट में उपलब्ध हैं।"
+        return f"{caregiver.name} is {dist_str}, rated {caregiver.rating:.1f}★, and available for {slot_str}."
 
     def generate_explanation(
         self,

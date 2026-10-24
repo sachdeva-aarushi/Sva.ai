@@ -6,9 +6,15 @@ from app.schemas.intake import IntakeCreateRequest
 from app.core.exceptions import ConcurrencyConflictException, InvalidStateTransitionException
 
 
-@pytest.fixture
-def clean_container():
-    return Container()
+from app.db.mock_client import MockSupabaseClient
+
+
+@pytest.fixture(params=["memory", "supabase"])
+def clean_container(request):
+    if request.param == "supabase":
+        mock_db = MockSupabaseClient().as_service_role()
+        return Container(backend="supabase", supabase_client=mock_db)
+    return Container(backend="memory")
 
 
 @pytest.mark.asyncio

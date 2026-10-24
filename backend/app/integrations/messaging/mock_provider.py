@@ -17,6 +17,11 @@ class MockMessagingProvider(IMessagingProvider):
         self.outbox_repo = outbox_repo
         self.simulate_network_failure = simulate_network_failure
 
+    async def send_text(self, to: str, body: str) -> str:
+        if self.simulate_network_failure:
+            raise RuntimeError("Simulated WhatsApp Gateway 503 Service Unavailable")
+        return f"mock_ref_{uuid.uuid4().hex[:8]}"
+
     async def send_message(
         self,
         recipient: str,
