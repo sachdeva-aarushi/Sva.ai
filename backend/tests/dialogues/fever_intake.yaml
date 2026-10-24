@@ -1,8 +1,17 @@
-title: "Elder Fever and Cough Hinglish Dialogue"
+title: "Elder Fever and Cough — Hinglish Multi-Turn Dialogue"
+description: >
+  A relative reports elderly father has fever+cough. With audience=elder, max_q=2
+  so intake completes after 2 questions, then on booking request moves to MATCHING.
+language: "hi"
+audience: "elder"
+
 dialogue:
   - user: "Papa ko do din se bukhar aur khansi hai"
     expected_state: "INTAKE"
-  - user: "Saans lene me thodi takleef hai"
-    expected_state: "TRIAGE"
+    assert_reply_not_contains: ["you have", "diagnosed", "paracetamol"]
+
+  - user: "Haan, saans lene mein thodi takleef bhi ho rahi hai"
+    expected_state: "INTAKE"
+
   - user: "Nurse bhej do ghar par"
     expected_state: "MATCHING"

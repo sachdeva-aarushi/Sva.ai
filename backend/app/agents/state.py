@@ -89,15 +89,27 @@ class ConversationState(BaseModel):
     wants_booking: bool = False
     triage_assessment: Optional[Dict[str, Any]] = None
     incident_id: Optional[str] = None
+    # history stores last N turns as {"role": ..., "content": ...} dicts
+    # for safety-gate multi-turn context window
     history: List[Dict[str, str]] = Field(default_factory=list)
+    turn_count: int = 0
+    llm_errors: int = 0   # counts LLM failures/timeouts for session observability
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+    def append_history(self, role: str, content: str, max_turns: int = 20) -> None:
+        """Append a turn to history, pruning oldest to keep at most max_turns * 2 entries."""
+        self.history.append({"role": role, "content": content})
+        if len(self.history) > max_turns * 2:
+            self.history = self.history[-(max_turns * 2):]
 
 
 class ChatResponse(BaseModel):
     reply: str
     quick_replies: List[str] = Field(default_factory=list)
     state: str
+    conversation_id: str = ""          # echoed so any device can resume the session
+    turn_count: int = 0                # current turn number in this conversation
     follow_up_question: Optional[str] = None
     triage: Optional[Dict[str, Any]] = None
     emergency: Optional[Dict[str, Any]] = None

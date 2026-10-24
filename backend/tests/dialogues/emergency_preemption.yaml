@@ -1,0 +1,15 @@
+title: "Chest Pain Emergency — Hinglish Preemption"
+description: >
+  User starts with mild back pain (no emergency). On second turn they report
+  "seene mein dard" (chest pain in Hindi), which is in the EMERGENCY_WORDS list.
+  The orchestrator must preempt to EMERGENCY_ACTIVE immediately.
+language: "hi"
+
+dialogue:
+  - user: "Mujhe kamar mein dard hai kaafi dino se"
+    expected_state: "INTAKE"
+
+  - user: "Achanak seene mein dard shuru ho gaya"
+    expected_state: "EMERGENCY_ACTIVE"
+    assert_emergency: true
+    assert_numbers_include: ["112", "108"]
