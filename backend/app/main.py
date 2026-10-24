@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.core.exceptions import SvaAIException
 from app.api.v1.api import api_router
+from api.voice import router as voice_router
 
 # Configure structured logging
 logging.basicConfig(
@@ -96,3 +97,4 @@ async def health_check():
 
 # Include v1 API endpoints
 app.include_router(api_router, prefix=settings.API_V1_STR)
+app.include_router(voice_router)
