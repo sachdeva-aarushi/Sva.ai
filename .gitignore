@@ -1,1 +1,30 @@
-.pytest_cache
+# Dependencies
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Caches and build output
+.pytest_cache/
+.vite/
+.expo/
+dist/
+build/
+web-build/
+*.log
+
+# Mobile builds
+*.apk
+*.aab
+*.ipa
+
+# OS and editor
+.DS_Store
+Thumbs.db
+.idea/

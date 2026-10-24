@@ -1,0 +1,7 @@
+export const CONTACTS = {
+  AMBULANCE_108: '108',
+  TOLL_FREE: '1800 123 4567',
+  TOLL_FREE_RAW: '+9118001234567',
+  WHATSAPP_SUPPORT: '+919999999999',
+  SUPPORT_EMAIL: 'care@sva.ai',
+} as const;
