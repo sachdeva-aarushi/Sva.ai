@@ -10,6 +10,9 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 logger = logging.getLogger("sva.ai.service.whatsapp")
+print(f"[STARTUP] service/whatsapp.py loaded — using plain body mode | TWILIO_WHATSAPP_FROM = {os.getenv('TWILIO_WHATSAPP_FROM')}", flush=True)
+logger.info("service/whatsapp.py loaded — using plain body mode")
+logger.info(f"TWILIO_WHATSAPP_FROM = {os.getenv('TWILIO_WHATSAPP_FROM')}")
 
 
 class WhatsAppResult(int):

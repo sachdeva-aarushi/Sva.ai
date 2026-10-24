@@ -29,6 +29,9 @@ async def lifespan(app: FastAPI):
         f"Distance={settings.WEIGHT_DISTANCE}, Availability={settings.WEIGHT_AVAILABILITY}, "
         f"Language={settings.WEIGHT_LANGUAGE}, Rating={settings.WEIGHT_RATING}"
     )
+    import service.whatsapp as sw
+    logger.info(f"whatsapp.py loaded from: {getattr(sw, '__file__', 'unknown')} — using plain body mode")
+    logger.info(f"TWILIO_WHATSAPP_FROM = {os.getenv('TWILIO_WHATSAPP_FROM')}")
     yield
     logger.info("Shutting down sva.ai backend services.")
 
