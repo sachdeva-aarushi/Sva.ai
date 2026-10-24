@@ -9,4 +9,4 @@ for p in [str(root_dir), str(backend_dir), str(backend_app_dir)]:
     if p not in sys.path:
         sys.path.insert(0, p)
 
-from app.main import app  # noqa: F401
+from app.main import app, verify_whatsapp_webhook, receive_whatsapp_webhook  # noqa: F401

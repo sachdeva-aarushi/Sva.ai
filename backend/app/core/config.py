@@ -40,6 +40,9 @@ class Settings(BaseSettings):
     SARVAM_API_KEY: str = ""
     EXOTEL_API_KEY: str = ""
     META_WHATSAPP_TOKEN: str = ""
+    WHATSAPP_TOKEN: str = ""
+    WHATSAPP_PHONE_NUMBER_ID: str = ""
+    WHATSAPP_VERIFY_TOKEN: str = "sva_whatsapp_verify_token_2026"
     TINYFISH_API_KEY: str = ""
 
     # Feature flags
