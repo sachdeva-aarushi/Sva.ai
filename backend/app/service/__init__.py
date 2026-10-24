@@ -1,1 +1,3 @@
-from service import *  # noqa: F403
+"""
+sva.ai service package
+"""
