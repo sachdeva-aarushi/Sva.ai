@@ -1,0 +1,2528 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "sva.ai Care Navigation Engine",
+    "description": "sva.ai is an AI-powered care navigation and caregiver matching platform built for India's home healthcare reality.\n\nCore Capabilities:\n- Voice-first and multilingual patient intake\n- Clinical triage and emergency red-flag escalation (Call 108 pathway)\n- Deterministic multi-signal caregiver matching engine (Haversine distance, skills, availability, language, rating)\n- Matching campaign orchestration, batching, and caregiver availability requests\n- Atomic booking claims with strict duplicate booking prevention\n- Provider-neutral messaging outbox with delivery state tracking",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/": {
+      "get": {
+        "tags": [
+          "Health & Status"
+        ],
+        "summary": "Root",
+        "operationId": "root__get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "tags": [
+          "Health & Status"
+        ],
+        "summary": "Health Check",
+        "operationId": "health_check_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/intake": {
+      "post": {
+        "tags": [
+          "Patient Intake & Cases"
+        ],
+        "summary": "Create Intake Case",
+        "description": "Step 1: Patient Intake.\nReceives caller/user info from Voice Agent, WhatsApp bot, or Web/Mobile app.\nNormalizes details, creates a structured patient case, extracts symptoms.",
+        "operationId": "create_intake_case_api_v1_intake_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IntakeCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/intake/{case_id}": {
+      "get": {
+        "tags": [
+          "Patient Intake & Cases"
+        ],
+        "summary": "Get Intake Case",
+        "description": "Retrieve structured patient case details by case ID.",
+        "operationId": "get_intake_case_api_v1_intake__case_id__get",
+        "parameters": [
+          {
+            "name": "case_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Case Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Patient Intake & Cases"
+        ],
+        "summary": "Update Intake Case",
+        "description": "Update intake case information.",
+        "operationId": "update_intake_case_api_v1_intake__case_id__patch",
+        "parameters": [
+          {
+            "name": "case_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Case Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IntakeUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/intake/{case_id}/symptoms": {
+      "post": {
+        "tags": [
+          "Patient Intake & Cases"
+        ],
+        "summary": "Submit Symptoms",
+        "description": "Submit or update symptoms for an existing case.",
+        "operationId": "submit_symptoms_api_v1_intake__case_id__symptoms_post",
+        "parameters": [
+          {
+            "name": "case_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Case Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SymptomSubmissionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/triage/assess": {
+      "post": {
+        "tags": [
+          "Clinical Triage & Emergency Routing"
+        ],
+        "summary": "Assess Case Triage",
+        "description": "Step 2: Symptom Processing and Triage.\nEvaluates patient symptoms, identifies care category, urgency, red flags,\nand returns immediate emergency escalation if critical danger signs are detected.",
+        "operationId": "assess_case_triage_api_v1_triage_assess_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TriageAssessmentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TriageAssessmentResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/triage/{case_id}": {
+      "get": {
+        "tags": [
+          "Clinical Triage & Emergency Routing"
+        ],
+        "summary": "Get Case Triage",
+        "description": "Retrieve clinical triage evaluation for a patient case.",
+        "operationId": "get_case_triage_api_v1_triage__case_id__get",
+        "parameters": [
+          {
+            "name": "case_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Case Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TriageAssessmentResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/matching/recommendations": {
+      "post": {
+        "tags": [
+          "Caregiver Matching Engine"
+        ],
+        "summary": "Generate Caregiver Recommendations",
+        "description": "Step 4: Caregiver Eligibility and Multi-Signal Ranking.\nApplies hard eligibility rules first, followed by weighted multi-criteria ranking.\nReturns ranked candidates, score breakdowns, explanations, and provenance.",
+        "operationId": "generate_caregiver_recommendations_api_v1_matching_recommendations_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecommendationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecommendationResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/campaigns": {
+      "post": {
+        "tags": [
+          "Matching Campaigns & Orchestration"
+        ],
+        "summary": "Start Matching Campaign",
+        "description": "Step 5: Start a Matching Campaign.\nRanks candidates, dispatches the initial batch (default 5 caregivers),\ncreates requests, and queues availability inquiries.",
+        "operationId": "start_matching_campaign_api_v1_campaigns_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/campaigns/{campaign_id}": {
+      "get": {
+        "tags": [
+          "Matching Campaigns & Orchestration"
+        ],
+        "summary": "Get Campaign Status",
+        "description": "Retrieve matching campaign status, ranked candidates, and active request statuses.",
+        "operationId": "get_campaign_status_api_v1_campaigns__campaign_id__get",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/campaigns/{campaign_id}/pause": {
+      "post": {
+        "tags": [
+          "Matching Campaigns & Orchestration"
+        ],
+        "summary": "Pause Campaign",
+        "operationId": "pause_campaign_api_v1_campaigns__campaign_id__pause_post",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignActionResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/campaigns/{campaign_id}/resume": {
+      "post": {
+        "tags": [
+          "Matching Campaigns & Orchestration"
+        ],
+        "summary": "Resume Campaign",
+        "operationId": "resume_campaign_api_v1_campaigns__campaign_id__resume_post",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignActionResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/campaigns/{campaign_id}/cancel": {
+      "post": {
+        "tags": [
+          "Matching Campaigns & Orchestration"
+        ],
+        "summary": "Cancel Campaign",
+        "operationId": "cancel_campaign_api_v1_campaigns__campaign_id__cancel_post",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignActionResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/campaigns/{campaign_id}/progress": {
+      "post": {
+        "tags": [
+          "Matching Campaigns & Orchestration"
+        ],
+        "summary": "Progress Campaign",
+        "description": "Evaluates pending requests. If requests expired/declined, triggers progression to next batch.",
+        "operationId": "progress_campaign_api_v1_campaigns__campaign_id__progress_post",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/requests": {
+      "get": {
+        "tags": [
+          "Caregiver Availability Requests"
+        ],
+        "summary": "List Caregiver Requests",
+        "description": "List all caregiver availability requests, optionally filtered by campaign ID.",
+        "operationId": "list_caregiver_requests_api_v1_requests_get",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CaregiverRequestResponse"
+                  },
+                  "title": "Response List Caregiver Requests Api V1 Requests Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/requests/{request_id}": {
+      "get": {
+        "tags": [
+          "Caregiver Availability Requests"
+        ],
+        "summary": "Get Caregiver Request",
+        "operationId": "get_caregiver_request_api_v1_requests__request_id__get",
+        "parameters": [
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Request Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaregiverRequestResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/requests/{request_id}/respond": {
+      "post": {
+        "tags": [
+          "Caregiver Availability Requests"
+        ],
+        "summary": "Respond To Request",
+        "description": "Step 7 & 8: Process caregiver response through provider-neutral interface.\nValidates state transitions:\n- If ACCEPT: atomically claims winning caregiver and creates confirmed booking.\n- If DECLINE: records decline and checks campaign retry progression.",
+        "operationId": "respond_to_request_api_v1_requests__request_id__respond_post",
+        "parameters": [
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Request Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaregiverResponseSubmission"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/requests/{request_id}/simulate-response": {
+      "post": {
+        "tags": [
+          "Caregiver Availability Requests"
+        ],
+        "summary": "Simulate Response",
+        "description": "Development-only endpoint for simulating caregiver WhatsApp response.\nDisabled in production.",
+        "operationId": "simulate_response_api_v1_requests__request_id__simulate_response_post",
+        "parameters": [
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Request Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaregiverResponseSubmission"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings": {
+      "get": {
+        "tags": [
+          "Confirmed Bookings"
+        ],
+        "summary": "List Bookings",
+        "description": "List all confirmed bookings.",
+        "operationId": "list_bookings_api_v1_bookings_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BookingResponse"
+                  },
+                  "title": "Response List Bookings Api V1 Bookings Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/{booking_id}": {
+      "get": {
+        "tags": [
+          "Confirmed Bookings"
+        ],
+        "summary": "Get Booking",
+        "description": "Retrieve booking details by booking ID.",
+        "operationId": "get_booking_api_v1_bookings__booking_id__get",
+        "parameters": [
+          {
+            "name": "booking_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Booking Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/{booking_id}/cancel": {
+      "post": {
+        "tags": [
+          "Confirmed Bookings"
+        ],
+        "summary": "Cancel Booking",
+        "description": "Cancel a confirmed booking.",
+        "operationId": "cancel_booking_api_v1_bookings__booking_id__cancel_post",
+        "parameters": [
+          {
+            "name": "booking_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Booking Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookingCancelRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/outbox": {
+      "get": {
+        "tags": [
+          "Messaging Outbox & Notification Tracking"
+        ],
+        "summary": "List Outbox Messages",
+        "description": "List messages in the notification outbox.\nProvides tracking of delivery state (QUEUED, ATTEMPTED, DELIVERED, FAILED),\nattempt count, and provider errors.",
+        "operationId": "list_outbox_messages_api_v1_outbox_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OutboxMessageResponse"
+                  },
+                  "title": "Response List Outbox Messages Api V1 Outbox Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/voice/health": {
+      "get": {
+        "tags": [
+          "Voice Intake"
+        ],
+        "summary": "Voice Health",
+        "description": "Health check endpoint for Exotel before connecting calls.\nReturns immediately with zero database calls.",
+        "operationId": "voice_health_voice_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/voice/submit": {
+      "post": {
+        "tags": [
+          "Voice Intake"
+        ],
+        "summary": "Voice Submit",
+        "description": "Voice request confirmation endpoint called by Exotel Voicebot.\nAccepts JSON body, form data, or query params.\nAlways returns HTTP 200 with structured JSON response.",
+        "operationId": "voice_submit_voice_submit_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/webhook/whatsapp": {
+      "get": {
+        "tags": [
+          "WhatsApp Webhook"
+        ],
+        "summary": "Whatsapp Webhook Verify",
+        "operationId": "whatsapp_webhook_verify_webhook_whatsapp_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "WhatsApp Webhook"
+        ],
+        "summary": "Whatsapp Webhook",
+        "operationId": "whatsapp_webhook_webhook_whatsapp_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "BookingCancelRequest": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "default": "Patient requested cancellation"
+          }
+        },
+        "type": "object",
+        "title": "BookingCancelRequest"
+      },
+      "BookingResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "case_id": {
+            "type": "string",
+            "title": "Case Id"
+          },
+          "campaign_id": {
+            "type": "string",
+            "title": "Campaign Id"
+          },
+          "caregiver_id": {
+            "type": "string",
+            "title": "Caregiver Id"
+          },
+          "caregiver_name": {
+            "type": "string",
+            "title": "Caregiver Name"
+          },
+          "status": {
+            "$ref": "#/components/schemas/BookingStatus"
+          },
+          "scheduled_time": {
+            "type": "string",
+            "title": "Scheduled Time"
+          },
+          "service_location": {
+            "type": "string",
+            "title": "Service Location"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "case_id",
+          "campaign_id",
+          "caregiver_id",
+          "caregiver_name",
+          "status",
+          "scheduled_time",
+          "service_location",
+          "created_at"
+        ],
+        "title": "BookingResponse"
+      },
+      "BookingStatus": {
+        "type": "string",
+        "enum": [
+          "CONFIRMED",
+          "CANCELLED",
+          "COMPLETED"
+        ],
+        "title": "BookingStatus"
+      },
+      "CampaignActionResponse": {
+        "properties": {
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "campaign": {
+            "$ref": "#/components/schemas/CampaignResponse"
+          }
+        },
+        "type": "object",
+        "required": [
+          "message",
+          "campaign"
+        ],
+        "title": "CampaignActionResponse"
+      },
+      "CampaignCreateRequest": {
+        "properties": {
+          "case_id": {
+            "type": "string",
+            "title": "Case Id"
+          },
+          "batch_size": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 20.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batch Size"
+          }
+        },
+        "type": "object",
+        "required": [
+          "case_id"
+        ],
+        "title": "CampaignCreateRequest"
+      },
+      "CampaignFailureOutcome": {
+        "type": "string",
+        "enum": [
+          "NONE",
+          "NO_ELIGIBLE_CAREGIVERS",
+          "DISCOVERY_FAILURE",
+          "CAREGIVERS_DECLINED",
+          "REQUESTS_EXPIRED",
+          "MESSAGING_FAILURE",
+          "BOOKING_CONFLICT"
+        ],
+        "title": "CampaignFailureOutcome"
+      },
+      "CampaignResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "case_id": {
+            "type": "string",
+            "title": "Case Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CampaignStatus"
+          },
+          "failure_outcome": {
+            "$ref": "#/components/schemas/CampaignFailureOutcome"
+          },
+          "batch_size": {
+            "type": "integer",
+            "title": "Batch Size"
+          },
+          "current_batch_index": {
+            "type": "integer",
+            "title": "Current Batch Index"
+          },
+          "ranked_candidates": {
+            "items": {
+              "$ref": "#/components/schemas/MatchCandidateResponse"
+            },
+            "type": "array",
+            "title": "Ranked Candidates"
+          },
+          "contacted_caregiver_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Contacted Caregiver Ids"
+          },
+          "active_requests": {
+            "items": {
+              "$ref": "#/components/schemas/CaregiverRequestResponse"
+            },
+            "type": "array",
+            "title": "Active Requests"
+          },
+          "winning_caregiver_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Winning Caregiver Id"
+          },
+          "booking_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Booking Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "case_id",
+          "status",
+          "failure_outcome",
+          "batch_size",
+          "current_batch_index",
+          "ranked_candidates",
+          "contacted_caregiver_ids",
+          "active_requests",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "CampaignResponse"
+      },
+      "CampaignStatus": {
+        "type": "string",
+        "enum": [
+          "CREATED",
+          "DISCOVERING",
+          "RANKING",
+          "AWAITING_RESPONSES",
+          "RETRYING",
+          "BOOKED",
+          "NO_MATCH_FOUND",
+          "DISCOVERY_FAILED",
+          "CANCELLED",
+          "PAUSED"
+        ],
+        "title": "CampaignStatus"
+      },
+      "CareCategory": {
+        "type": "string",
+        "enum": [
+          "paramedic",
+          "nurse",
+          "gp_teleconsult",
+          "specialist",
+          "emergency"
+        ],
+        "title": "CareCategory"
+      },
+      "CaregiverRequestResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "campaign_id": {
+            "type": "string",
+            "title": "Campaign Id"
+          },
+          "caregiver_id": {
+            "type": "string",
+            "title": "Caregiver Id"
+          },
+          "caregiver_name": {
+            "type": "string",
+            "title": "Caregiver Name"
+          },
+          "caregiver_phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caregiver Phone"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RequestStatus"
+          },
+          "batch_index": {
+            "type": "integer",
+            "title": "Batch Index"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          },
+          "responded_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Responded At"
+          },
+          "response_notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Response Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "campaign_id",
+          "caregiver_id",
+          "caregiver_name",
+          "status",
+          "batch_index",
+          "created_at",
+          "expires_at"
+        ],
+        "title": "CaregiverRequestResponse"
+      },
+      "CaregiverResponseSubmission": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "title": "Action",
+            "description": "'ACCEPT' or 'DECLINE'"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "action"
+        ],
+        "title": "CaregiverResponseSubmission"
+      },
+      "EmergencySafetyPlan": {
+        "properties": {
+          "call_number": {
+            "type": "string",
+            "title": "Call Number",
+            "default": "108"
+          },
+          "nearest_hospital_guidance": {
+            "type": "string",
+            "title": "Nearest Hospital Guidance",
+            "default": "Proceed immediately to the nearest tertiary/emergency hospital."
+          },
+          "emergency_contact_advised": {
+            "type": "boolean",
+            "title": "Emergency Contact Advised",
+            "default": true
+          },
+          "critical_warning": {
+            "type": "string",
+            "title": "Critical Warning",
+            "default": "CRITICAL: Immediate medical intervention required. Do not delay or wait for a home caregiver."
+          }
+        },
+        "type": "object",
+        "title": "EmergencySafetyPlan"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "IntakeChannel": {
+        "type": "string",
+        "enum": [
+          "voice_call",
+          "whatsapp",
+          "web_app",
+          "mobile_app"
+        ],
+        "title": "IntakeChannel"
+      },
+      "IntakeCreateRequest": {
+        "properties": {
+          "channel": {
+            "$ref": "#/components/schemas/IntakeChannel",
+            "default": "voice_call"
+          },
+          "patient_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Patient Name",
+            "default": "Confidential Patient"
+          },
+          "patient_age": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 130.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Patient Age"
+          },
+          "patient_gender": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Patient Gender"
+          },
+          "patient_phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Patient Phone"
+          },
+          "city": {
+            "type": "string",
+            "title": "City",
+            "default": "Delhi"
+          },
+          "location_address": {
+            "type": "string",
+            "title": "Location Address",
+            "default": "Connaught Place, New Delhi"
+          },
+          "latitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latitude",
+            "default": 28.6315
+          },
+          "longitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longitude",
+            "default": 77.2167
+          },
+          "preferred_language": {
+            "type": "string",
+            "title": "Preferred Language",
+            "default": "Hindi"
+          },
+          "symptom_text": {
+            "type": "string",
+            "minLength": 2,
+            "title": "Symptom Text",
+            "description": "Patient's reported symptoms in plain language / Hinglish / regional language"
+          },
+          "scheduling_preference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduling Preference",
+            "default": "same_day"
+          },
+          "care_category_preference": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CareCategory"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "symptom_text"
+        ],
+        "title": "IntakeCreateRequest"
+      },
+      "IntakeResponse": {
+        "properties": {
+          "case_id": {
+            "type": "string",
+            "title": "Case Id"
+          },
+          "channel": {
+            "$ref": "#/components/schemas/IntakeChannel"
+          },
+          "patient_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Patient Name"
+          },
+          "patient_age": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Patient Age"
+          },
+          "patient_gender": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Patient Gender"
+          },
+          "patient_phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Patient Phone"
+          },
+          "city": {
+            "type": "string",
+            "title": "City"
+          },
+          "location_address": {
+            "type": "string",
+            "title": "Location Address"
+          },
+          "latitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latitude"
+          },
+          "longitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longitude"
+          },
+          "preferred_language": {
+            "type": "string",
+            "title": "Preferred Language"
+          },
+          "symptom_text": {
+            "type": "string",
+            "title": "Symptom Text"
+          },
+          "extracted_symptoms": {
+            "items": {
+              "$ref": "#/components/schemas/SymptomItem"
+            },
+            "type": "array",
+            "title": "Extracted Symptoms"
+          },
+          "scheduling_preference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduling Preference"
+          },
+          "care_category_preference": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CareCategory"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "case_id",
+          "channel",
+          "patient_name",
+          "patient_age",
+          "patient_gender",
+          "city",
+          "location_address",
+          "latitude",
+          "longitude",
+          "preferred_language",
+          "symptom_text",
+          "extracted_symptoms",
+          "scheduling_preference",
+          "care_category_preference",
+          "status",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "IntakeResponse"
+      },
+      "IntakeUpdateRequest": {
+        "properties": {
+          "patient_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Patient Name"
+          },
+          "patient_age": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Patient Age"
+          },
+          "patient_gender": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Patient Gender"
+          },
+          "patient_phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Patient Phone"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "location_address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Address"
+          },
+          "latitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latitude"
+          },
+          "longitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longitude"
+          },
+          "preferred_language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preferred Language"
+          },
+          "symptom_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Symptom Text"
+          },
+          "scheduling_preference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduling Preference"
+          },
+          "care_category_preference": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CareCategory"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "IntakeUpdateRequest"
+      },
+      "MatchCandidateResponse": {
+        "properties": {
+          "caregiver_id": {
+            "type": "string",
+            "title": "Caregiver Id"
+          },
+          "caregiver_name": {
+            "type": "string",
+            "title": "Caregiver Name"
+          },
+          "care_category": {
+            "type": "string",
+            "title": "Care Category"
+          },
+          "skills": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Skills"
+          },
+          "qualifications": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Qualifications"
+          },
+          "verification_status": {
+            "type": "string",
+            "title": "Verification Status"
+          },
+          "languages": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Languages"
+          },
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "distance_km": {
+            "type": "number",
+            "title": "Distance Km"
+          },
+          "rating": {
+            "type": "number",
+            "title": "Rating"
+          },
+          "available_slots": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Available Slots"
+          },
+          "provenance": {
+            "type": "string",
+            "title": "Provenance"
+          },
+          "eligible": {
+            "type": "boolean",
+            "title": "Eligible"
+          },
+          "exclusion_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Exclusion Reasons"
+          },
+          "overall_score": {
+            "type": "number",
+            "title": "Overall Score"
+          },
+          "score_breakdown": {
+            "$ref": "#/components/schemas/ScoreBreakdown"
+          },
+          "match_explanation": {
+            "type": "string",
+            "title": "Match Explanation"
+          }
+        },
+        "type": "object",
+        "required": [
+          "caregiver_id",
+          "caregiver_name",
+          "care_category",
+          "skills",
+          "qualifications",
+          "verification_status",
+          "languages",
+          "address",
+          "distance_km",
+          "rating",
+          "available_slots",
+          "provenance",
+          "eligible",
+          "exclusion_reasons",
+          "overall_score",
+          "score_breakdown",
+          "match_explanation"
+        ],
+        "title": "MatchCandidateResponse"
+      },
+      "MatchingWeightsOverride": {
+        "properties": {
+          "weight_skill": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight Skill"
+          },
+          "weight_distance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight Distance"
+          },
+          "weight_availability": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight Availability"
+          },
+          "weight_language": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight Language"
+          },
+          "weight_rating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight Rating"
+          }
+        },
+        "type": "object",
+        "title": "MatchingWeightsOverride"
+      },
+      "MessageDeliveryState": {
+        "type": "string",
+        "enum": [
+          "QUEUED",
+          "ATTEMPTED",
+          "DELIVERED",
+          "FAILED"
+        ],
+        "title": "MessageDeliveryState"
+      },
+      "MessageIntent": {
+        "type": "string",
+        "enum": [
+          "AVAILABILITY_INQUIRY",
+          "WITHDRAWAL_NOTICE",
+          "BOOKING_CONFIRMATION_PATIENT",
+          "BOOKING_CONFIRMATION_CAREGIVER"
+        ],
+        "title": "MessageIntent"
+      },
+      "OutboxMessageResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "campaign_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign Id"
+          },
+          "recipient": {
+            "type": "string",
+            "title": "Recipient"
+          },
+          "intent": {
+            "$ref": "#/components/schemas/MessageIntent"
+          },
+          "channel": {
+            "type": "string",
+            "title": "Channel"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content"
+          },
+          "state": {
+            "$ref": "#/components/schemas/MessageDeliveryState"
+          },
+          "attempts": {
+            "type": "integer",
+            "title": "Attempts"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "campaign_id",
+          "recipient",
+          "intent",
+          "channel",
+          "content",
+          "state",
+          "attempts",
+          "last_error",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "OutboxMessageResponse"
+      },
+      "RecommendationRequest": {
+        "properties": {
+          "case_id": {
+            "type": "string",
+            "title": "Case Id"
+          },
+          "weights": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MatchingWeightsOverride"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "max_candidates": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Candidates",
+            "default": 20
+          }
+        },
+        "type": "object",
+        "required": [
+          "case_id"
+        ],
+        "title": "RecommendationRequest"
+      },
+      "RecommendationResponse": {
+        "properties": {
+          "case_id": {
+            "type": "string",
+            "title": "Case Id"
+          },
+          "total_evaluated": {
+            "type": "integer",
+            "title": "Total Evaluated"
+          },
+          "eligible_count": {
+            "type": "integer",
+            "title": "Eligible Count"
+          },
+          "ranked_candidates": {
+            "items": {
+              "$ref": "#/components/schemas/MatchCandidateResponse"
+            },
+            "type": "array",
+            "title": "Ranked Candidates"
+          },
+          "weights_used": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Weights Used"
+          },
+          "disclaimer": {
+            "type": "string",
+            "title": "Disclaimer",
+            "default": "Scores represent relative multi-criteria compatibility and must not be interpreted as probabilities. Missing availability is strictly treated as non-confirmed."
+          }
+        },
+        "type": "object",
+        "required": [
+          "case_id",
+          "total_evaluated",
+          "eligible_count",
+          "ranked_candidates",
+          "weights_used"
+        ],
+        "title": "RecommendationResponse"
+      },
+      "RequestStatus": {
+        "type": "string",
+        "enum": [
+          "PENDING",
+          "ACCEPTED",
+          "DECLINED",
+          "EXPIRED",
+          "WITHDRAWN"
+        ],
+        "title": "RequestStatus"
+      },
+      "ScoreBreakdown": {
+        "properties": {
+          "skill_match": {
+            "type": "number",
+            "title": "Skill Match",
+            "default": 0.0
+          },
+          "distance_score": {
+            "type": "number",
+            "title": "Distance Score",
+            "default": 0.0
+          },
+          "availability_score": {
+            "type": "number",
+            "title": "Availability Score",
+            "default": 0.0
+          },
+          "language_match": {
+            "type": "number",
+            "title": "Language Match",
+            "default": 0.0
+          },
+          "rating_score": {
+            "type": "number",
+            "title": "Rating Score",
+            "default": 0.0
+          }
+        },
+        "type": "object",
+        "title": "ScoreBreakdown"
+      },
+      "SymptomItem": {
+        "properties": {
+          "symptom": {
+            "type": "string",
+            "title": "Symptom"
+          },
+          "duration": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration"
+          },
+          "severity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Severity",
+            "default": "mild"
+          },
+          "flags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Flags"
+          }
+        },
+        "type": "object",
+        "required": [
+          "symptom"
+        ],
+        "title": "SymptomItem"
+      },
+      "SymptomSubmissionRequest": {
+        "properties": {
+          "symptom_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Symptom Text"
+          },
+          "symptoms": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SymptomItem"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Symptoms"
+          }
+        },
+        "type": "object",
+        "title": "SymptomSubmissionRequest"
+      },
+      "TriageAssessmentRequest": {
+        "properties": {
+          "case_id": {
+            "type": "string",
+            "title": "Case Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "case_id"
+        ],
+        "title": "TriageAssessmentRequest"
+      },
+      "TriageAssessmentResponse": {
+        "properties": {
+          "case_id": {
+            "type": "string",
+            "title": "Case Id"
+          },
+          "care_category": {
+            "$ref": "#/components/schemas/CareCategory"
+          },
+          "urgency": {
+            "$ref": "#/components/schemas/UrgencyLevel"
+          },
+          "is_emergency": {
+            "type": "boolean",
+            "title": "Is Emergency"
+          },
+          "red_flags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Red Flags"
+          },
+          "reasoning": {
+            "type": "string",
+            "title": "Reasoning"
+          },
+          "recommended_action": {
+            "type": "string",
+            "title": "Recommended Action"
+          },
+          "safety_escalation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EmergencySafetyPlan"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "follow_up_questions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Follow Up Questions"
+          },
+          "disclaimer": {
+            "type": "string",
+            "title": "Disclaimer",
+            "default": "Notice: sva.ai is an intelligent care navigation and triage assistant, not a replacement for licensed medical diagnosis or emergency services."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "case_id",
+          "care_category",
+          "urgency",
+          "is_emergency",
+          "red_flags",
+          "reasoning",
+          "recommended_action",
+          "follow_up_questions",
+          "created_at"
+        ],
+        "title": "TriageAssessmentResponse"
+      },
+      "UrgencyLevel": {
+        "type": "string",
+        "enum": [
+          "routine",
+          "same_day",
+          "immediate"
+        ],
+        "title": "UrgencyLevel"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}
