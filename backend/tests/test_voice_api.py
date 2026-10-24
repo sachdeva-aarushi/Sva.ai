@@ -55,8 +55,9 @@ async def test_voice_submit_json_success():
     mock_caregivers_table.select.return_value.eq.return_value.eq.return_value.execute.return_value = MagicMock(
         data=[{"id": "cg-1", "name": "Priya Sharma", "status": "active", "is_available": True}]
     )
-    # Mock matches insert
+    # Mock matches upsert
     mock_matches_table = MagicMock()
+    mock_matches_table.upsert.return_value.execute.return_value = MagicMock(data=[])
     mock_matches_table.insert.return_value.execute.return_value = MagicMock(data=[])
 
     def table_router(table_name):
@@ -104,14 +105,15 @@ async def test_voice_submit_json_success():
         assert data["care_type"] == "nurse"
         assert data["urgency"] == "same_day"
 
-        # Check that matches table insert was called with rank and score
-        mock_matches_table.insert.assert_called_once()
-        inserted_matches = mock_matches_table.insert.call_args[0][0]
+        # Check that matches table upsert was called with match_rank and match_score
+        mock_matches_table.upsert.assert_called_once()
+        inserted_matches = mock_matches_table.upsert.call_args[0][0]
         assert len(inserted_matches) == 2
         assert inserted_matches[0]["patient_id"] == "patient-uuid-123"
         assert inserted_matches[0]["caregiver_id"] == "cg-1"
-        assert inserted_matches[0]["rank"] == 1
-        assert inserted_matches[0]["score"] == 0.95
+        assert inserted_matches[0]["match_rank"] == 1
+        assert inserted_matches[0]["match_score"] == 0.95
+        assert inserted_matches[0]["outreach_attempt"] == 1
         assert inserted_matches[0]["status"] == "pending"
 
         # Verify background task was scheduled
@@ -130,6 +132,7 @@ async def test_voice_submit_form_data():
         data=[]
     )
     mock_matches_table = MagicMock()
+    mock_matches_table.upsert.return_value.execute.return_value = MagicMock(data=[])
     mock_matches_table.insert.return_value.execute.return_value = MagicMock(data=[])
 
     def table_router(table_name):
@@ -184,6 +187,7 @@ async def test_voice_submit_query_params():
         data=[]
     )
     mock_matches_table = MagicMock()
+    mock_matches_table.upsert.return_value.execute.return_value = MagicMock(data=[])
     mock_matches_table.insert.return_value.execute.return_value = MagicMock(data=[])
 
     def table_router(table_name):

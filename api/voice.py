@@ -367,27 +367,17 @@ async def voice_submit(request: Request, background_tasks: BackgroundTasks):
                 {
                     "patient_id": patient_id,
                     "caregiver_id": match.get("id"),
-                    "rank": index + 1,
-                    "score": match.get("score"),
+                    "match_rank": index + 1,
+                    "match_score": match.get("score") if match.get("score") is not None else match.get("match_score"),
+                    "outreach_attempt": 1,
                     "status": "pending",
                 }
                 for index, match in enumerate(results[:5])
             ]
-            try:
-                supabase.table("matches").insert(matches_records).execute()
-            except Exception as e:
-                logger.warning(f"Standard matches insert failed ({e}), attempting adapted schema insert...")
-                adapted_matches = [
-                    {
-                        "patient_id": patient_id,
-                        "caregiver_id": match.get("id"),
-                        "match_rank": index + 1,
-                        "match_score": match.get("score"),
-                        "status": "pending",
-                    }
-                    for index, match in enumerate(results[:5])
-                ]
-                supabase.table("matches").insert(adapted_matches).execute()
+            supabase.table("matches").upsert(
+                matches_records,
+                on_conflict="patient_id,caregiver_id,outreach_attempt",
+            ).execute()
 
             top = results[0]
             caregiver_name = top.get("name") or "Caregiver"
