@@ -1,0 +1,56 @@
+{
+  "expo": {
+    "name": "sva.ai",
+    "slug": "sva-ai-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "ai.sva.mobile",
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "sva.ai needs microphone access to listen when you talk to the care agent.",
+        "NSLocationWhenInUseUsageDescription": "sva.ai needs your location to recommend verified caregivers and hospitals nearby."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#F2F2F0"
+      },
+      "package": "ai.sva.mobile",
+      "permissions": [
+        "RECORD_AUDIO",
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION"
+      ]
+    },
+    "plugins": [
+      [
+        "expo-font",
+        {
+          "fonts": [
+            "node_modules/@expo-google-fonts/inter/Inter_400Regular.ttf",
+            "node_modules/@expo-google-fonts/inter/Inter_500Medium.ttf",
+            "node_modules/@expo-google-fonts/inter/Inter_600SemiBold.ttf",
+            "node_modules/@expo-google-fonts/playfair-display/PlayfairDisplay_600SemiBold_Italic.ttf"
+          ]
+        }
+      ],
+      "expo-asset",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "sva.ai needs your location to recommend verified caregivers and hospitals nearby."
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "sva.ai needs microphone access to listen when you talk to the care agent."
+        }
+      ]
+    ]
+  }
+}

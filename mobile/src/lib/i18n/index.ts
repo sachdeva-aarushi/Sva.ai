@@ -1,0 +1,112 @@
+import i18n from 'i18next';
+import { initReactI18next } from 'react-i18next';
+
+const resources = {
+  en: {
+    translation: {
+      landing: {
+        headline: 'Care at home,',
+        headlineItalic: 'in your own language.',
+        tollFree: 'Toll free',
+        callNow: 'Call now',
+        getStarted: 'Get started',
+        haveAccount: 'I have an account',
+        emergencyBottom: 'In an emergency, call 108 first.',
+      },
+      auth: {
+        signUpTitle: 'Create account',
+        signInTitle: 'Welcome back',
+        email: 'Email address',
+        password: 'Password',
+        confirmPassword: 'Confirm password',
+        continue: 'Get started',
+        signIn: 'Sign in',
+        noAccount: "Don't have an account? Sign up",
+        alreadyAccount: 'Already have an account? Sign in',
+        errInvalidEmail: 'Please enter a valid email.',
+        errPasswordShort: 'Password must be at least 6 characters.',
+        errPasswordMismatch: 'Passwords do not match.',
+      },
+      onboarding: {
+        detailsTitle: 'Your details',
+        name: 'Full name',
+        age: 'Age',
+        gender: 'Gender',
+        city: 'City',
+        preferredLang: 'Language',
+        contactsTitle: 'Emergency contacts',
+        contactsHelper: 'Add 1 to 3 people to inform when needed.',
+        knownCheckbox: 'This person knows I have added them.',
+        healthTitle: 'Health issues',
+        healthHelper: 'Choose any that apply, or skip.',
+        medsTitle: 'Medicines',
+        medsHelper: 'Add everyday medicines, or skip.',
+        consentTitle: 'Consent and privacy',
+        agreeBtn: 'I agree',
+        next: 'Next',
+        back: 'Back',
+        skip: 'Skip',
+        save: 'Save',
+      },
+    },
+  },
+  hi: {
+    translation: {
+      landing: {
+        headline: 'घर पर देखभाल,',
+        headlineItalic: 'आपकी अपनी भाषा में।',
+        tollFree: 'टोल फ्री',
+        callNow: 'कॉल करें',
+        getStarted: 'शुरू करें',
+        haveAccount: 'मेरा खाता है',
+        emergencyBottom: 'आपात स्थिति में पहले 108 पर कॉल करें।',
+      },
+      auth: {
+        signUpTitle: 'खाता बनाएं',
+        signInTitle: 'लॉग इन करें',
+        email: 'ईमेल पता',
+        password: 'पासवर्ड',
+        confirmPassword: 'पासवर्ड की पुष्टि करें',
+        continue: 'आगे बढ़ें',
+        signIn: 'लॉग इन करें',
+        noAccount: 'खाता नहीं है? साइन अप करें',
+        alreadyAccount: 'पहले से खाता है? लॉग इन करें',
+        errInvalidEmail: 'कृपया सही ईमेल दर्ज करें।',
+        errPasswordShort: 'पासवर्ड कम से कम 6 अक्षरों का होना चाहिए।',
+        errPasswordMismatch: 'पासवर्ड मेल नहीं खाते।',
+      },
+      onboarding: {
+        detailsTitle: 'आपकी जानकारी',
+        name: 'पूरा नाम',
+        age: 'उम्र',
+        gender: 'लिंग',
+        city: 'शहर',
+        preferredLang: 'पसंदीदा भाषा',
+        contactsTitle: 'आपातकालीन संपर्क',
+        contactsHelper: 'जरूरत पड़ने पर संपर्क करने के लिए 1 से 3 नाम जोड़ें।',
+        knownCheckbox: 'इस व्यक्ति को पता है कि मैंने इन्हें जोड़ा है।',
+        healthTitle: 'स्वास्थ्य संबंधी समस्याएं',
+        healthHelper: 'जो लागू हो उसे चुनें, या छोड़ दें।',
+        medsTitle: 'दवाइयां',
+        medsHelper: 'नियमित दवाएं जोड़ें, या छोड़ दें।',
+        consentTitle: 'सहमति और गोपनीयता',
+        agreeBtn: 'मैं सहमत हूँ',
+        next: 'आगे बढ़ें',
+        back: 'पीछे',
+        skip: 'छोड़ें',
+        save: 'सहेजें',
+      },
+    },
+  },
+};
+
+i18n.use(initReactI18next).init({
+  resources,
+  lng: 'en',
+  fallbackLng: 'en',
+  interpolation: {
+    escapeValue: false,
+  },
+});
+
+export default i18n;
