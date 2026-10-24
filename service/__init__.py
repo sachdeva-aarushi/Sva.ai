@@ -1,3 +1,0 @@
-"""
-sva.ai service package
-"""
