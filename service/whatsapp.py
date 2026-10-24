@@ -1,5 +1,5 @@
 """
-WhatsApp outreach service for sva.ai.
+Twilio WhatsApp outreach service for sva.ai sandbox.
 """
 import asyncio
 import logging
@@ -7,21 +7,45 @@ import os
 import time
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
-import httpx
 
 logger = logging.getLogger("sva.ai.service.whatsapp")
 
-WHATSAPP_API_URL = "https://graph.facebook.com/v19.0"
+
+class WhatsAppResult(int):
+    """
+    Subclass of int (like bool) that evaluates to True/False synchronously,
+    compares equal to True/False, and is also awaitable if called with `await`.
+    """
+    def __new__(cls, val: bool):
+        return super().__new__(cls, 1 if val else 0)
+
+    def __bool__(self):
+        return bool(int(self))
+
+    def __eq__(self, other):
+        return bool(int(self)) == other
+
+    def __await__(self):
+        async def _coro():
+            return bool(int(self))
+        return _coro().__await__()
 
 
-def _clean_phone_number(phone: Any) -> str:
-    """Normalizes phone numbers to digits, prepending 91 for 10-digit Indian numbers."""
+def _format_whatsapp_number(phone: Any, fallback: Optional[str] = None) -> str:
+    """Formats phone number to Twilio E.164 whatsapp:+... format."""
+    if not phone and fallback:
+        phone = fallback
     if not phone:
         return ""
-    digits = "".join(filter(str.isdigit, str(phone)))
+    phone_str = str(phone).strip()
+    if phone_str.startswith("whatsapp:"):
+        phone_str = phone_str[len("whatsapp:"):].strip()
+    digits = "".join(filter(str.isdigit, phone_str))
     if len(digits) == 10:
-        return f"91{digits}"
-    return digits or str(phone).strip()
+        phone_str = f"+91{digits}"
+    elif not phone_str.startswith("+"):
+        phone_str = f"+{phone_str}"
+    return f"whatsapp:{phone_str}"
 
 
 def send_whatsapp_caregiver_invite(
@@ -32,92 +56,51 @@ def send_whatsapp_caregiver_invite(
     city: str,
     urgency: str,
     match_id: str,
-) -> bool:
+) -> WhatsAppResult:
     """
-    Sends a WhatsApp template message to a caregiver inviting them to accept a job.
-    Uses Meta Cloud API:
-      POST https://graph.facebook.com/v19.0/{WHATSAPP_PHONE_NUMBER_ID}/messages
-      Headers: Authorization: Bearer {WHATSAPP_TOKEN}
+    Sends a plain text WhatsApp message to a caregiver via Twilio sandbox.
     """
     try:
-        phone_number_id = (
-            os.getenv("WHATSAPP_PHONE_NUMBER_ID")
-            or os.getenv("META_WHATSAPP_PHONE_NUMBER_ID")
-            or ""
-        ).strip()
-        whatsapp_token = (
-            os.getenv("WHATSAPP_TOKEN")
-            or os.getenv("META_WHATSAPP_TOKEN")
-            or ""
-        ).strip()
+        account_sid = os.getenv("TWILIO_ACCOUNT_SID", "").strip()
+        auth_token = os.getenv("TWILIO_AUTH_TOKEN", "").strip()
+        from_number = os.getenv("TWILIO_WHATSAPP_FROM", "whatsapp:+14155238886").strip()
+        sandbox_to = os.getenv("CAREGIVER_WHATSAPP_TO", "").strip()
 
-        if not phone_number_id or not whatsapp_token:
-            logger.error(
-                "WHATSAPP_CONFIG_MISSING: WHATSAPP_PHONE_NUMBER_ID or WHATSAPP_TOKEN is not set in environment."
-            )
-            return False
+        if not account_sid or not auth_token:
+            logger.error("TWILIO_CONFIG_MISSING: TWILIO_ACCOUNT_SID or TWILIO_AUTH_TOKEN not set.")
+            return WhatsAppResult(False)
 
-        clean_phone = _clean_phone_number(caregiver_phone)
-        if not clean_phone:
-            logger.error(f"INVALID_PHONE: Invalid caregiver phone '{caregiver_phone}'")
-            return False
+        to_number = _format_whatsapp_number(caregiver_phone, fallback=sandbox_to)
+        if not to_number:
+            logger.error(f"INVALID_PHONE: Invalid caregiver phone {caregiver_phone}")
+            return WhatsAppResult(False)
 
-        url = f"{WHATSAPP_API_URL}/{phone_number_id}/messages"
-        headers = {
-            "Authorization": f"Bearer {whatsapp_token}",
-            "Content-Type": "application/json",
-        }
+        from twilio.rest import Client
 
-        payload = {
-            "messaging_product": "whatsapp",
-            "to": clean_phone,
-            "type": "template",
-            "template": {
-                "name": "caregiver_invite",
-                "language": {"code": "en"},
-                "components": [
-                    {
-                        "type": "body",
-                        "parameters": [
-                            {"type": "text", "text": str(caregiver_name)},
-                            {"type": "text", "text": str(patient_name)},
-                            {"type": "text", "text": str(care_type)},
-                            {"type": "text", "text": str(city)},
-                            {"type": "text", "text": str(urgency)},
-                        ],
-                    },
-                    {
-                        "type": "button",
-                        "sub_type": "quick_reply",
-                        "index": "0",
-                        "parameters": [{"type": "payload", "payload": f"ACCEPT_{match_id}"}],
-                    },
-                    {
-                        "type": "button",
-                        "sub_type": "quick_reply",
-                        "index": "1",
-                        "parameters": [{"type": "payload", "payload": f"DECLINE_{match_id}"}],
-                    },
-                ],
-            },
-        }
+        client = Client(account_sid, auth_token)
 
-        logger.info(f"Sending caregiver invite to {clean_phone} for match {match_id}")
-        with httpx.Client(timeout=15.0) as client:
-            response = client.post(url, headers=headers, json=payload)
+        body = (
+            f"Hi {caregiver_name}! New care request on sva.ai\n\n"
+            f"Patient: {patient_name}\n"
+            f"Needs: {care_type}\n"
+            f"City: {city}\n"
+            f"Urgency: {urgency}\n\n"
+            f"Reply *ACCEPT {match_id}* to accept\n"
+            f"Reply *DECLINE {match_id}* to decline"
+        )
 
-        if response.status_code in (200, 201):
-            logger.info(f"Caregiver invite sent successfully for match {match_id}")
-            return True
-        else:
-            logger.error(
-                f"WHATSAPP_API_ERROR ({response.status_code}) on caregiver invite: {response.text}"
-            )
-            return False
+        message = client.messages.create(
+            from_=from_number,
+            to=to_number,
+            body=body,
+        )
+
+        logger.info(f"WhatsApp sent to caregiver {caregiver_name}: {message.sid}")
+        return WhatsAppResult(True)
 
     except Exception as e:
-        logger.error(f"SEND_CAREGIVER_INVITE_CRASH: {e}", exc_info=True)
-        return False
+        logger.error(f"WhatsApp send failed: {e}")
+        return WhatsAppResult(False)
 
 
 def send_whatsapp_patient_confirmation(
@@ -127,83 +110,49 @@ def send_whatsapp_patient_confirmation(
     care_type: str,
     distance_km: Any,
     session_id: Optional[str] = None,
-) -> bool:
+) -> WhatsAppResult:
     """
-    Sends a confirmation to the patient once a caregiver accepts.
-    Template name: patient_confirmation
-    Parameters: patient_name, caregiver_name, care_type, distance_km
+    Sends a confirmation to the patient once a caregiver accepts via Twilio sandbox.
     """
     try:
-        phone_number_id = (
-            os.getenv("WHATSAPP_PHONE_NUMBER_ID")
-            or os.getenv("META_WHATSAPP_PHONE_NUMBER_ID")
-            or ""
-        ).strip()
-        whatsapp_token = (
-            os.getenv("WHATSAPP_TOKEN")
-            or os.getenv("META_WHATSAPP_TOKEN")
-            or ""
-        ).strip()
+        account_sid = os.getenv("TWILIO_ACCOUNT_SID", "").strip()
+        auth_token = os.getenv("TWILIO_AUTH_TOKEN", "").strip()
+        from_number = os.getenv("TWILIO_WHATSAPP_FROM", "whatsapp:+14155238886").strip()
 
-        if not phone_number_id or not whatsapp_token:
-            logger.error(
-                "WHATSAPP_CONFIG_MISSING: WHATSAPP_PHONE_NUMBER_ID or WHATSAPP_TOKEN is not set in environment."
-            )
-            return False
+        if not account_sid or not auth_token:
+            logger.error("TWILIO_CONFIG_MISSING: TWILIO_ACCOUNT_SID or TWILIO_AUTH_TOKEN not set.")
+            return WhatsAppResult(False)
 
-        clean_phone = _clean_phone_number(patient_phone)
-        if not clean_phone:
-            logger.error(f"INVALID_PHONE: Invalid patient phone '{patient_phone}'")
-            return False
+        to_number = _format_whatsapp_number(patient_phone)
+        if not to_number:
+            logger.error(f"INVALID_PHONE: Invalid patient phone {patient_phone}")
+            return WhatsAppResult(False)
 
-        url = f"{WHATSAPP_API_URL}/{phone_number_id}/messages"
-        headers = {
-            "Authorization": f"Bearer {whatsapp_token}",
-            "Content-Type": "application/json",
-        }
+        from twilio.rest import Client
 
-        try:
-            dist_str = f"{float(distance_km):.1f}"
-        except (ValueError, TypeError):
-            dist_str = str(distance_km) if distance_km is not None else "0.0"
+        client = Client(account_sid, auth_token)
 
-        payload = {
-            "messaging_product": "whatsapp",
-            "to": clean_phone,
-            "type": "template",
-            "template": {
-                "name": "patient_confirmation",
-                "language": {"code": "en"},
-                "components": [
-                    {
-                        "type": "body",
-                        "parameters": [
-                            {"type": "text", "text": str(patient_name)},
-                            {"type": "text", "text": str(caregiver_name)},
-                            {"type": "text", "text": str(care_type)},
-                            {"type": "text", "text": dist_str},
-                        ],
-                    }
-                ],
-            },
-        }
+        body = (
+            f"Hi {patient_name}! Your care request is confirmed.\n\n"
+            f"Caregiver: {caregiver_name}\n"
+            f"Service: {care_type}\n"
+            f"Distance: {distance_km}km away\n\n"
+            f"They will contact you shortly.\n"
+            f"Reference: {session_id}"
+        )
 
-        logger.info(f"Sending patient confirmation to {clean_phone}")
-        with httpx.Client(timeout=15.0) as client:
-            response = client.post(url, headers=headers, json=payload)
+        message = client.messages.create(
+            from_=from_number,
+            to=to_number,
+            body=body,
+        )
 
-        if response.status_code in (200, 201):
-            logger.info("Patient confirmation sent successfully")
-            return True
-        else:
-            logger.error(
-                f"WHATSAPP_API_ERROR ({response.status_code}) on patient confirmation: {response.text}"
-            )
-            return False
+        logger.info(f"Confirmation sent to patient {patient_name}: {message.sid}")
+        return WhatsAppResult(True)
 
     except Exception as e:
-        logger.error(f"SEND_PATIENT_CONFIRMATION_CRASH: {e}", exc_info=True)
-        return False
+        logger.error(f"Patient confirmation failed: {e}")
+        return WhatsAppResult(False)
 
 
 async def run_outreach_loop(patient_id: Any, matches: List[Any], urgency: str) -> None:

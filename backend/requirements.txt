@@ -9,3 +9,4 @@ python-dotenv>=1.0.0
 supabase>=2.30.0
 python-multipart>=0.0.9
 anthropic>=0.34.2
+twilio==8.13.0

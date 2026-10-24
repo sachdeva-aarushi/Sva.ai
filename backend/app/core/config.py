@@ -35,14 +35,11 @@ class Settings(BaseSettings):
     # Safety & Triage
     EMERGENCY_PHONE_NUMBER: str = "108"
 
-    # API Keys / Integrations (placeholders)
-    ANTHROPIC_API_KEY: str = ""
-    SARVAM_API_KEY: str = ""
-    EXOTEL_API_KEY: str = ""
-    META_WHATSAPP_TOKEN: str = ""
-    WHATSAPP_TOKEN: str = ""
-    WHATSAPP_PHONE_NUMBER_ID: str = ""
-    WHATSAPP_VERIFY_TOKEN: str = "sva_whatsapp_verify_token_2026"
+    # Twilio WhatsApp Configuration
+    TWILIO_ACCOUNT_SID: str = ""
+    TWILIO_AUTH_TOKEN: str = ""
+    TWILIO_WHATSAPP_FROM: str = "whatsapp:+14155238886"
+    CAREGIVER_WHATSAPP_TO: str = "whatsapp:+917372508034"
     TINYFISH_API_KEY: str = ""
 
     # Feature flags
