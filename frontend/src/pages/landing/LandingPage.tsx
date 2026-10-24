@@ -257,13 +257,13 @@ export const LandingPage: React.FC = () => {
                   Toll free
                 </p>
                 <div className="text-3xl font-bold tracking-tight text-neutral-950 dark:text-white">
-                  1800 123 4567
+                  9513886363
                 </div>
 
                 {/* Actions */}
                 <div className="pt-4 flex items-center gap-2.5">
                   <a
-                    href="tel:18001234567"
+                    href="tel:9513886363"
                     className="flex-1 bg-[#0D192B] dark:bg-white text-white dark:text-[#0D192B] py-2.5 px-4 rounded-full text-sm font-medium inline-flex items-center justify-center gap-2 hover:opacity-95 transition-opacity shadow-sm"
                   >
                     <Phone className="w-3.5 h-3.5 fill-current" /> Call now
@@ -317,10 +317,10 @@ export const LandingPage: React.FC = () => {
 
               <div className="pt-2">
                 <a
-                  href="tel:18001234567"
+                  href="tel:9513886363"
                   className="group inline-flex items-center gap-3 bg-[#0D192B] dark:bg-white text-white dark:text-[#0D192B] px-6 py-3 rounded-full text-sm font-medium hover:opacity-95 shadow-sm transition-all"
                 >
-                  <span>Call 1800 123 4567</span>
+                  <span>Call 9513886363</span>
                   <span className="w-6 h-6 rounded-full bg-white dark:bg-[#0D192B] text-[#0D192B] dark:text-white flex items-center justify-center transition-transform group-hover:scale-110">
                     <ArrowUpRight className="w-3.5 h-3.5" />
                   </span>
@@ -441,13 +441,13 @@ export const LandingPage: React.FC = () => {
 
         <div className="flex items-center gap-6 text-xs sm:text-sm">
           <a
-            href="tel:18001234567"
+            href="tel:9513886363"
             className="hover:text-neutral-950 dark:hover:text-white transition-colors"
           >
-            1800 123 4567
+            9513886363
           </a>
           <a
-            href="https://wa.me/9118001234567"
+            href="https://wa.me/919513886363"
             className="hover:text-neutral-950 dark:hover:text-white transition-colors"
           >
             WhatsApp
