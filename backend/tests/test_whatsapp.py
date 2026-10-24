@@ -298,3 +298,84 @@ async def test_webhook_post_decline_form(green_api_env):
             assert res.status_code == 200
             assert res.json() == {"status": "ok"}
             mock_matches.update.assert_called_with({"status": "declined"})
+
+
+@pytest.mark.asyncio
+async def test_webhook_post_green_api_json_accept(green_api_env):
+    mock_supabase = MagicMock()
+    mock_matches = MagicMock()
+    mock_matches.select.return_value.eq.return_value.single.return_value.execute.return_value = MagicMock(
+        data={
+            "id": "match-green-1",
+            "patient_id": "pat-1",
+            "caregiver_id": "cg-1",
+            "care_type": "nurse",
+            "patients": {"name": "Test Patient", "phone_number": "+919667162638"},
+            "caregivers": {"name": "Ritu Sharma", "distance_km": 2.1},
+        }
+    )
+    mock_patients = MagicMock()
+
+    def table_router(table_name):
+        if table_name == "matches":
+            return mock_matches
+        elif table_name == "patients":
+            return mock_patients
+        return MagicMock()
+
+    mock_supabase.table.side_effect = table_router
+
+    green_payload = {
+        "typeWebhook": "incomingMessageReceived",
+        "body": {
+            "messageData": {
+                "typeMessage": "textMessage",
+                "textMessageData": {
+                    "textMessage": "ACCEPT match-green-1"
+                }
+            },
+            "senderData": {
+                "sender": "919667162638@c.us"
+            }
+        }
+    }
+
+    transport = ASGITransport(app=app)
+    with patch("db.supabase_client.get_supabase_client", return_value=mock_supabase), \
+         patch("service.whatsapp.send_whatsapp_patient_confirmation") as mock_confirm:
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            res = await client.post("/webhook/whatsapp", json=green_payload)
+            assert res.status_code == 200
+            assert res.json() == {"status": "ok"}
+            mock_matches.update.assert_called_with({"status": "accepted"})
+            mock_confirm.assert_called_once()
+            mock_patients.update.assert_called_with({"status": "matched"})
+
+
+@pytest.mark.asyncio
+async def test_webhook_post_green_api_json_decline(green_api_env):
+    mock_supabase = MagicMock()
+    mock_matches = MagicMock()
+    mock_supabase.table.return_value = mock_matches
+
+    green_payload = {
+        "body": {
+            "messageData": {
+                "textMessageData": {
+                    "textMessage": "DECLINE match-green-2"
+                }
+            },
+            "senderData": {
+                "sender": "919667162638@c.us"
+            }
+        }
+    }
+
+    transport = ASGITransport(app=app)
+    with patch("db.supabase_client.get_supabase_client", return_value=mock_supabase):
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            res = await client.post("/webhook/whatsapp", json=green_payload)
+            assert res.status_code == 200
+            assert res.json() == {"status": "ok"}
+            mock_matches.update.assert_called_with({"status": "declined"})
+

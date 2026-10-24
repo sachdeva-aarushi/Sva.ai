@@ -115,90 +115,100 @@ async def whatsapp_webhook_verify():
 
 
 @app.post("/webhook/whatsapp", tags=["WhatsApp Webhook"])
-async def whatsapp_webhook(
-    request: Request,
-    Body: Optional[str] = Form(None),
-    From: Optional[str] = Form(None),
-    To: Optional[str] = Form(None),
-):
+async def whatsapp_webhook(request: Request):
     try:
-        if not Body:
+        data = {}
+        content_type = request.headers.get("content-type", "")
+        if "application/json" in content_type:
+            data = await request.json()
+        elif "form" in content_type:
+            form_data = await request.form()
+            data = dict(form_data)
+        else:
             try:
-                content_type = request.headers.get("content-type", "")
-                if "application/json" in content_type:
-                    data = await request.json()
-                    Body = data.get("Body") or data.get("body")
-                elif "form" in content_type:
-                    form_data = await request.form()
-                    Body = form_data.get("Body")
+                data = await request.json()
             except Exception:
-                pass
+                try:
+                    form_data = await request.form()
+                    data = dict(form_data)
+                except Exception:
+                    pass
 
-        if not Body:
-            return {"status": "ok"}
+        # Green API sends: data["body"]["messageData"]["textMessageData"]["textMessage"]
+        # Sender: data["body"]["senderData"]["sender"]  e.g. "919667162638@c.us"
+        message_data = data.get("body", {}) if isinstance(data.get("body"), dict) else data
+        text = (
+            message_data.get("messageData", {})
+            .get("textMessageData", {})
+            .get("textMessage", "")
+        )
+        if not text and isinstance(data.get("body"), str):
+            text = data.get("body")
+        if not text and "Body" in data:
+            text = data.get("Body")
+        if not text and "body" in data and isinstance(data.get("body"), str):
+            text = data.get("body")
 
-        # Parse "ACCEPT <match_id>" or "DECLINE <match_id>"
-        parts = Body.strip().split()
-        if len(parts) >= 2:
-            action = parts[0].upper()  # ACCEPT or DECLINE
-            match_id = parts[1]  # the match UUID
+        raw_text = str(text or "").strip()
+        sender = message_data.get("senderData", {}).get("sender", "")
+        logger.info(f"WhatsApp webhook received: text='{raw_text}', sender='{sender}'")
+
+        parts = raw_text.split()
+        if len(parts) >= 2 and parts[0].upper() in ("ACCEPT", "DECLINE"):
+            action = parts[0].upper()
+            match_id = parts[1]
+            new_status = "accepted" if action == "ACCEPT" else "declined"
 
             from db.supabase_client import get_supabase_client
             supabase = get_supabase_client()
+            if supabase:
+                supabase.table("matches").update({"status": new_status}).eq("id", match_id).execute()
 
-            if action == "ACCEPT":
-                # Update matches table status to accepted
-                supabase.table("matches").update(
-                    {"status": "accepted"}
-                ).eq("id", match_id).execute()
-
-                # Fetch match to get patient_id and caregiver details
-                try:
-                    match = supabase.table("matches").select(
-                        "*, caregivers(name, distance_km), patients(phone_number, name)"
-                    ).eq("id", match_id).single().execute()
-                except Exception:
-                    match = supabase.table("matches").select(
-                        "*, caregivers(name), patients(phone_number, name)"
-                    ).eq("id", match_id).single().execute()
-
-                if match.data:
-                    patient = match.data.get("patients", {}) or {}
-                    caregiver = match.data.get("caregivers", {}) or {}
-                    patient_id = match.data.get("patient_id")
-
+                if action == "ACCEPT":
+                    # Fetch match to get patient_id and caregiver details
                     try:
-                        from service.whatsapp import send_whatsapp_patient_confirmation
-                    except ImportError:
-                        from app.service.whatsapp import send_whatsapp_patient_confirmation
+                        match = supabase.table("matches").select(
+                            "*, caregivers(name, distance_km), patients(phone_number, name)"
+                        ).eq("id", match_id).single().execute()
+                    except Exception:
+                        try:
+                            match = supabase.table("matches").select(
+                                "*, caregivers(name), patients(phone_number, name)"
+                            ).eq("id", match_id).single().execute()
+                        except Exception:
+                            match = None
 
-                    # Send confirmation to patient
-                    import inspect
-                    conf_res = send_whatsapp_patient_confirmation(
-                        patient_phone=patient.get("phone_number"),
-                        patient_name=patient.get("name", "Patient"),
-                        caregiver_name=caregiver.get("name"),
-                        care_type=match.data.get("care_type", "nurse"),
-                        distance_km=caregiver.get("distance_km", 0),
-                        session_id=match_id,
-                    )
-                    if inspect.isawaitable(conf_res):
-                        await conf_res
+                    if match and match.data:
+                        patient = match.data.get("patients", {}) or {}
+                        caregiver = match.data.get("caregivers", {}) or {}
+                        patient_id = match.data.get("patient_id")
 
-                    # Update patient status
-                    supabase.table("patients").update(
-                        {"status": "matched"}
-                    ).eq("id", patient_id).execute()
+                        try:
+                            from service.whatsapp import send_whatsapp_patient_confirmation
+                        except ImportError:
+                            from app.service.whatsapp import send_whatsapp_patient_confirmation
 
-            elif action == "DECLINE":
-                supabase.table("matches").update(
-                    {"status": "declined"}
-                ).eq("id", match_id).execute()
+                        # Send confirmation to patient
+                        import inspect
+                        conf_res = send_whatsapp_patient_confirmation(
+                            patient_phone=patient.get("phone_number"),
+                            patient_name=patient.get("name", "Patient"),
+                            caregiver_name=caregiver.get("name"),
+                            care_type=match.data.get("care_type", "nurse"),
+                            distance_km=caregiver.get("distance_km", 0),
+                            session_id=match_id,
+                        )
+                        if inspect.isawaitable(conf_res):
+                            await conf_res
+
+                        # Update patient status
+                        supabase.table("patients").update(
+                            {"status": "matched"}
+                        ).eq("id", patient_id).execute()
 
     except Exception as e:
         logger.error(f"Webhook error: {e}")
 
-    # Always return 200
     return {"status": "ok"}
 
 
