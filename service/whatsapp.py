@@ -1,160 +1,84 @@
-"""
-Twilio WhatsApp outreach service for sva.ai sandbox.
-"""
 import asyncio
-import json
-import logging
+import httpx
 import os
+import logging
 import time
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 logger = logging.getLogger("sva.ai.service.whatsapp")
-print(f"[STARTUP] service/whatsapp.py loaded — using plain body mode | TWILIO_WHATSAPP_FROM = {os.getenv('TWILIO_WHATSAPP_FROM')}", flush=True)
-logger.info("service/whatsapp.py loaded — using plain body mode")
-logger.info(f"TWILIO_WHATSAPP_FROM = {os.getenv('TWILIO_WHATSAPP_FROM')}")
+
+GREEN_API_INSTANCE = os.getenv("GREEN_API_INSTANCE")
+GREEN_API_TOKEN = os.getenv("GREEN_API_TOKEN")
+OVERRIDE_CAREGIVER_PHONE = os.getenv("OVERRIDE_CAREGIVER_PHONE")
+
+logger.info(f"Green API WhatsApp service loaded | instance={GREEN_API_INSTANCE}")
+print(f"[STARTUP] Green API WhatsApp service loaded | instance={GREEN_API_INSTANCE}", flush=True)
 
 
-class WhatsAppResult(int):
-    """
-    Subclass of int (like bool) that evaluates to True/False synchronously,
-    compares equal to True/False, and is also awaitable if called with `await`.
-    """
-    def __new__(cls, val: bool):
-        return super().__new__(cls, 1 if val else 0)
-
-    def __bool__(self):
-        return bool(int(self))
-
-    def __eq__(self, other):
-        return bool(int(self)) == other
-
-    def __await__(self):
-        async def _coro():
-            return bool(int(self))
-        return _coro().__await__()
-
-
-def _format_whatsapp_number(phone: Any, fallback: Optional[str] = None) -> str:
-    """Formats phone number to Twilio E.164 whatsapp:+... format."""
-    if not phone and fallback:
-        phone = fallback
+def _get_chat_id(phone: Any) -> str:
+    """Format phone number to Green API chat ID: <digits>@c.us"""
     if not phone:
         return ""
-    phone_str = str(phone).strip()
-    if phone_str.startswith("whatsapp:"):
-        phone_str = phone_str[len("whatsapp:"):].strip()
-    digits = "".join(filter(str.isdigit, phone_str))
-    if len(digits) == 10:
-        phone_str = f"+91{digits}"
-    elif not phone_str.startswith("+"):
-        phone_str = f"+{phone_str}"
-    return f"whatsapp:{phone_str}"
+    clean = str(phone).replace("whatsapp:", "").replace("+", "").strip()
+    return f"{clean}@c.us"
 
 
-def send_whatsapp_caregiver_invite(
-    caregiver_phone: str,
-    caregiver_name: str,
-    patient_name: str,
-    care_type: str,
-    city: str,
-    urgency: str,
-    match_id: str,
-) -> WhatsAppResult:
-    """
-    Sends a plain text WhatsApp message to a caregiver via Twilio sandbox.
-    """
+def send_whatsapp_caregiver_invite(caregiver_phone, caregiver_name, patient_name,
+                                    care_type, city, urgency, match_id):
     try:
-        account_sid = os.getenv("TWILIO_ACCOUNT_SID", "").strip()
-        auth_token = os.getenv("TWILIO_AUTH_TOKEN", "").strip()
-        from_number = os.getenv("TWILIO_WHATSAPP_FROM", "whatsapp:+14155238886").strip()
-        sandbox_to = os.getenv("CAREGIVER_WHATSAPP_TO", "").strip()
-
-        if not account_sid or not auth_token:
-            logger.error("TWILIO_CONFIG_MISSING: TWILIO_ACCOUNT_SID or TWILIO_AUTH_TOKEN not set.")
-            return WhatsAppResult(False)
-
-        to_number = _format_whatsapp_number(caregiver_phone, fallback=sandbox_to)
-        if not to_number:
-            logger.error(f"INVALID_PHONE: Invalid caregiver phone {caregiver_phone}")
-            return WhatsAppResult(False)
-
-        from twilio.rest import Client
-
-        client = Client(account_sid, auth_token)
-
-        body = f"Hi {caregiver_name}! New care request on SVA.ai.\n\nPatient: {patient_name}\nCare type: {care_type}\nCity: {city}\nUrgency: {urgency}\n\nReply: ACCEPT {match_id} or DECLINE {match_id}"
-        message = client.messages.create(
-            from_=from_number,
-            to=to_number,
-            body=body,
+        instance = os.getenv("GREEN_API_INSTANCE") or GREEN_API_INSTANCE
+        token = os.getenv("GREEN_API_TOKEN") or GREEN_API_TOKEN
+        override = os.getenv("OVERRIDE_CAREGIVER_PHONE") or OVERRIDE_CAREGIVER_PHONE
+        phone = override if override else caregiver_phone
+        chat_id = _get_chat_id(phone)
+        body = (
+            f"Hi {caregiver_name}! New care request on SVA.ai.\n\n"
+            f"Patient: {patient_name}\n"
+            f"Care type: {care_type}\n"
+            f"City: {city}\n"
+            f"Urgency: {urgency}\n\n"
+            f"Reply: ACCEPT {match_id} or DECLINE {match_id}"
         )
-
-        logger.info(f"WhatsApp sent: {message.sid}")
-        return WhatsAppResult(True)
-
+        url = f"https://api.green-api.com/waInstance{instance}/sendMessage/{token}"
+        resp = httpx.post(url, json={"chatId": chat_id, "message": body}, timeout=15)
+        resp.raise_for_status()
+        logger.info(f"WhatsApp sent to {phone} via Green API")
+        return True
     except Exception as e:
         logger.error(f"WhatsApp send failed: {e}")
-        return WhatsAppResult(False)
+        return False
 
 
-def send_whatsapp_patient_confirmation(
-    patient_phone: str,
-    patient_name: str,
-    caregiver_name: str,
-    care_type: str,
-    distance_km: Any,
-    session_id: Optional[str] = None,
-) -> WhatsAppResult:
-    """
-    Sends a confirmation to the patient once a caregiver accepts via Twilio sandbox.
-    """
+def send_whatsapp_patient_confirmation(patient_phone, patient_name, caregiver_name, distance_km=None, *args, **kwargs):
     try:
-        account_sid = os.getenv("TWILIO_ACCOUNT_SID", "").strip()
-        auth_token = os.getenv("TWILIO_AUTH_TOKEN", "").strip()
-        from_number = os.getenv("TWILIO_WHATSAPP_FROM", "whatsapp:+14155238886").strip()
-
-        if not account_sid or not auth_token:
-            logger.error("TWILIO_CONFIG_MISSING: TWILIO_ACCOUNT_SID or TWILIO_AUTH_TOKEN not set.")
-            return WhatsAppResult(False)
-
-        to_number = _format_whatsapp_number(patient_phone)
-        if not to_number:
-            logger.error(f"INVALID_PHONE: Invalid patient phone {patient_phone}")
-            return WhatsAppResult(False)
-
-        from twilio.rest import Client
-
-        client = Client(account_sid, auth_token)
-
-        body = f"Hi {patient_name}! Your caregiver {caregiver_name} has accepted your request and is on the way. SVA.ai"
-        message = client.messages.create(
-            from_=from_number,
-            to=to_number,
-            body=body,
-        )
-
-        logger.info(f"WhatsApp sent: {message.sid}")
-        return WhatsAppResult(True)
-
+        instance = os.getenv("GREEN_API_INSTANCE") or GREEN_API_INSTANCE
+        token = os.getenv("GREEN_API_TOKEN") or GREEN_API_TOKEN
+        chat_id = _get_chat_id(patient_phone)
+        body = f"Hi {patient_name}! Your caregiver {caregiver_name} has accepted and is on the way. SVA.ai"
+        url = f"https://api.green-api.com/waInstance{instance}/sendMessage/{token}"
+        resp = httpx.post(url, json={"chatId": chat_id, "message": body}, timeout=15)
+        resp.raise_for_status()
+        logger.info(f"Patient confirmation sent to {patient_phone} via Green API")
+        return True
     except Exception as e:
-        logger.error(f"WhatsApp send failed: {e}")
-        return WhatsAppResult(False)
+        logger.error(f"Patient confirmation WhatsApp failed: {e}")
+        return False
 
 
 async def run_outreach_loop(patient_id: Any, matches: List[Any], urgency: str) -> None:
     """
-    This runs as a background task. Contacts caregivers one by one in ranked order.
+    Runs as a background task. Contacts caregivers one by one in ranked order via Green API.
 
     Timeout per caregiver based on urgency:
       immediate -> 5 minutes
       same_day  -> 15 minutes
       routine   -> 30 minutes
     """
-    OVERRIDE_CAREGIVER_PHONE = os.getenv("OVERRIDE_CAREGIVER_PHONE")
+    override_phone = os.getenv("OVERRIDE_CAREGIVER_PHONE") or OVERRIDE_CAREGIVER_PHONE
 
     logger.info(
-        f"Starting WhatsApp outreach loop | patient_id={patient_id} | "
+        f"Starting Green API WhatsApp outreach loop | patient_id={patient_id} | "
         f"matches_count={len(matches) if matches else 0} | urgency={urgency}"
     )
 
@@ -224,7 +148,7 @@ async def run_outreach_loop(patient_id: Any, matches: List[Any], urgency: str) -
             if not match_id:
                 match_id = str(match.get("id") or caregiver_id)
 
-            # 1a. Fetch caregiver phone from caregivers table using match["caregiver_id"]
+            # Fetch caregiver phone from caregivers table
             caregiver_phone = None
             caregiver_name = match.get("name")
             try:
@@ -242,7 +166,7 @@ async def run_outreach_loop(patient_id: Any, matches: List[Any], urgency: str) -
             if not caregiver_name:
                 caregiver_name = "Caregiver"
 
-            # 1b. Update matches table: set status="pending" for this match
+            # Update matches table: set status="pending" for this match
             try:
                 supabase.table("matches").update({
                     "status": "pending",
@@ -251,8 +175,8 @@ async def run_outreach_loop(patient_id: Any, matches: List[Any], urgency: str) -
             except Exception as e:
                 logger.error(f"Error updating match {match_id} status to pending: {e}")
 
-            # 1c. Call send_whatsapp_caregiver_invite() with phone override support
-            phone = OVERRIDE_CAREGIVER_PHONE if OVERRIDE_CAREGIVER_PHONE else caregiver_phone
+            # Send invite via Green API with phone override support
+            phone = override_phone if override_phone else caregiver_phone
             send_whatsapp_caregiver_invite(
                 caregiver_phone=phone,
                 caregiver_name=caregiver_name,
@@ -263,7 +187,7 @@ async def run_outreach_loop(patient_id: Any, matches: List[Any], urgency: str) -
                 match_id=str(match_id),
             )
 
-            # 1d. Poll matches table every 15 seconds until accepted, declined, or timed out
+            # Poll matches table every 15 seconds until accepted, declined, or timed out
             start_time = time.time()
             matched_accepted = False
 
@@ -287,7 +211,6 @@ async def run_outreach_loop(patient_id: Any, matches: List[Any], urgency: str) -
                         patient_phone=patient_phone,
                         patient_name=patient_name,
                         caregiver_name=caregiver_name,
-                        care_type=patient_care_type,
                         distance_km=distance_km,
                         session_id=session_id,
                     )
@@ -307,11 +230,9 @@ async def run_outreach_loop(patient_id: Any, matches: List[Any], urgency: str) -
                     break
 
             if matched_accepted:
-                # Acceptance achieved; done!
                 return
 
             if current_status not in ("declined", "cancelled", "expired"):
-                # Timeout reached
                 logger.info(f"Match {match_id} timed out after {timeout_seconds}s. Marking as cancelled.")
                 try:
                     supabase.table("matches").update({"status": "cancelled"}).eq("id", str(match_id)).execute()
@@ -321,7 +242,7 @@ async def run_outreach_loop(patient_id: Any, matches: List[Any], urgency: str) -
                     except Exception as e:
                         logger.error(f"Error marking match {match_id} as cancelled: {e}")
 
-        # 2. If all caregivers exhausted without acceptance
+        # If all caregivers exhausted without acceptance
         if not any_accepted:
             logger.warning(
                 f"NO_CAREGIVER_FOUND: All caregivers exhausted without acceptance for patient {patient_id}. Updating patient status."

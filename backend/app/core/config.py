@@ -35,11 +35,11 @@ class Settings(BaseSettings):
     # Safety & Triage
     EMERGENCY_PHONE_NUMBER: str = "108"
 
-    # Twilio WhatsApp Configuration
-    TWILIO_ACCOUNT_SID: str = ""
-    TWILIO_AUTH_TOKEN: str = ""
-    TWILIO_WHATSAPP_FROM: str = "whatsapp:+14155238886"
-    CAREGIVER_WHATSAPP_TO: str = "whatsapp:+917372508034"
+    # Green API WhatsApp Configuration
+    GREEN_API_INSTANCE: str = ""
+    GREEN_API_TOKEN: str = ""
+    OVERRIDE_CAREGIVER_PHONE: str = ""
+    CAREGIVER_WHATSAPP_TO: str = ""
     TINYFISH_API_KEY: str = ""
 
     # Feature flags

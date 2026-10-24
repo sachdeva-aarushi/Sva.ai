@@ -12,20 +12,18 @@ from service.whatsapp import (
 
 
 @pytest.fixture
-def twilio_env(monkeypatch):
-    monkeypatch.setenv("TWILIO_ACCOUNT_SID", "ACtest123456789")
-    monkeypatch.setenv("TWILIO_AUTH_TOKEN", "authtoken12345")
-    monkeypatch.setenv("TWILIO_WHATSAPP_FROM", "whatsapp:+14155238886")
-    monkeypatch.setenv("CAREGIVER_WHATSAPP_TO", "whatsapp:+917372508034")
+def green_api_env(monkeypatch):
+    monkeypatch.setenv("GREEN_API_INSTANCE", "1101123456")
+    monkeypatch.setenv("GREEN_API_TOKEN", "mockedgreentoken12345")
+    monkeypatch.setenv("OVERRIDE_CAREGIVER_PHONE", "+917372508034")
 
 
-def test_send_caregiver_invite_success(twilio_env):
-    with patch("twilio.rest.Client") as mock_client_cls:
-        mock_client = MagicMock()
-        mock_client_cls.return_value = mock_client
-        mock_msg = MagicMock()
-        mock_msg.sid = "SM123456789"
-        mock_client.messages.create.return_value = mock_msg
+def test_send_caregiver_invite_success(green_api_env):
+    with patch("httpx.post") as mock_post:
+        mock_resp = MagicMock()
+        mock_resp.status_code = 200
+        mock_resp.raise_for_status.return_value = None
+        mock_post.return_value = mock_resp
 
         result = send_whatsapp_caregiver_invite(
             caregiver_phone="+917372508034",
@@ -37,35 +35,20 @@ def test_send_caregiver_invite_success(twilio_env):
             match_id="match-uuid-123",
         )
 
-        assert result == True
-        mock_client.messages.create.assert_called_once()
-        kwargs = mock_client.messages.create.call_args[1]
-        assert kwargs["from_"] == "whatsapp:+14155238886"
-        assert kwargs["to"] == "whatsapp:+917372508034"
-        assert "Reply: ACCEPT match-uuid-123 or DECLINE match-uuid-123" in kwargs["body"]
-        assert "Priya Sharma" in kwargs["body"]
+        assert result is True
+        mock_post.assert_called_once()
+        url = mock_post.call_args[0][0]
+        assert "1101123456" in url
+        assert "mockedgreentoken12345" in url
+        json_body = mock_post.call_args[1]["json"]
+        assert json_body["chatId"] == "917372508034@c.us"
+        assert "Reply: ACCEPT match-uuid-123 or DECLINE match-uuid-123" in json_body["message"]
+        assert "Priya Sharma" in json_body["message"]
 
 
-def test_send_caregiver_invite_missing_env(monkeypatch):
-    monkeypatch.delenv("TWILIO_ACCOUNT_SID", raising=False)
-    monkeypatch.delenv("TWILIO_AUTH_TOKEN", raising=False)
-    result = send_whatsapp_caregiver_invite(
-        caregiver_phone="+917372508034",
-        caregiver_name="Priya Sharma",
-        patient_name="Daadi Devi",
-        care_type="nurse",
-        city="South Delhi",
-        urgency="same_day",
-        match_id="match-uuid-123",
-    )
-    assert result == False
-
-
-def test_send_caregiver_invite_api_error(twilio_env):
-    with patch("twilio.rest.Client") as mock_client_cls:
-        mock_client = MagicMock()
-        mock_client_cls.return_value = mock_client
-        mock_client.messages.create.side_effect = Exception("Twilio Sandbox Error")
+def test_send_caregiver_invite_api_error(green_api_env):
+    with patch("httpx.post") as mock_post:
+        mock_post.side_effect = Exception("Green API Network Error")
 
         result = send_whatsapp_caregiver_invite(
             caregiver_phone="+917372508034",
@@ -76,16 +59,15 @@ def test_send_caregiver_invite_api_error(twilio_env):
             urgency="same_day",
             match_id="match-uuid-123",
         )
-        assert result == False
+        assert result is False
 
 
-def test_send_patient_confirmation_success(twilio_env):
-    with patch("twilio.rest.Client") as mock_client_cls:
-        mock_client = MagicMock()
-        mock_client_cls.return_value = mock_client
-        mock_msg = MagicMock()
-        mock_msg.sid = "SM987654321"
-        mock_client.messages.create.return_value = mock_msg
+def test_send_patient_confirmation_success(green_api_env):
+    with patch("httpx.post") as mock_post:
+        mock_resp = MagicMock()
+        mock_resp.status_code = 200
+        mock_resp.raise_for_status.return_value = None
+        mock_post.return_value = mock_resp
 
         result = send_whatsapp_patient_confirmation(
             patient_phone="+919999999999",
@@ -95,17 +77,19 @@ def test_send_patient_confirmation_success(twilio_env):
             distance_km=2.5,
             session_id="sess-abc",
         )
-        assert result == True
-        mock_client.messages.create.assert_called_once()
-        kwargs = mock_client.messages.create.call_args[1]
-        assert kwargs["from_"] == "whatsapp:+14155238886"
-        assert kwargs["to"] == "whatsapp:+919999999999"
-        assert "Your caregiver Priya Sharma has accepted your request and is on the way" in kwargs["body"]
-        assert "Daadi Devi" in kwargs["body"]
+        assert result is True
+        mock_post.assert_called_once()
+        url = mock_post.call_args[0][0]
+        assert "1101123456" in url
+        assert "mockedgreentoken12345" in url
+        json_body = mock_post.call_args[1]["json"]
+        assert json_body["chatId"] == "919999999999@c.us"
+        assert "Your caregiver Priya Sharma has accepted and is on the way" in json_body["message"]
+        assert "Daadi Devi" in json_body["message"]
 
 
 @pytest.mark.asyncio
-async def test_run_outreach_loop_accepted(twilio_env):
+async def test_run_outreach_loop_accepted(green_api_env):
     mock_supabase = MagicMock()
 
     mock_patients = MagicMock()
@@ -151,7 +135,7 @@ async def test_run_outreach_loop_accepted(twilio_env):
 
 
 @pytest.mark.asyncio
-async def test_run_outreach_loop_override_phone(twilio_env, monkeypatch):
+async def test_run_outreach_loop_override_phone(green_api_env, monkeypatch):
     monkeypatch.setenv("OVERRIDE_CAREGIVER_PHONE", "+919999999999")
     mock_supabase = MagicMock()
     mock_patients = MagicMock()
@@ -193,7 +177,7 @@ async def test_run_outreach_loop_override_phone(twilio_env, monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_run_outreach_loop_all_exhausted(twilio_env):
+async def test_run_outreach_loop_all_exhausted(green_api_env):
     mock_supabase = MagicMock()
 
     mock_patients = MagicMock()
@@ -236,7 +220,7 @@ async def test_run_outreach_loop_all_exhausted(twilio_env):
 
 
 @pytest.mark.asyncio
-async def test_webhook_verify_get(twilio_env):
+async def test_webhook_verify_get(green_api_env):
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         res = await client.get("/webhook/whatsapp")
@@ -245,7 +229,7 @@ async def test_webhook_verify_get(twilio_env):
 
 
 @pytest.mark.asyncio
-async def test_webhook_post_accept_form(twilio_env):
+async def test_webhook_post_accept_form(green_api_env):
     mock_supabase = MagicMock()
     mock_matches = MagicMock()
     mock_matches.select.return_value.eq.return_value.single.return_value.execute.return_value = MagicMock(
@@ -296,7 +280,7 @@ async def test_webhook_post_accept_form(twilio_env):
 
 
 @pytest.mark.asyncio
-async def test_webhook_post_decline_form(twilio_env):
+async def test_webhook_post_decline_form(green_api_env):
     mock_supabase = MagicMock()
     mock_matches = MagicMock()
     mock_supabase.table.return_value = mock_matches

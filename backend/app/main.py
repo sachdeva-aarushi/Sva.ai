@@ -30,8 +30,8 @@ async def lifespan(app: FastAPI):
         f"Language={settings.WEIGHT_LANGUAGE}, Rating={settings.WEIGHT_RATING}"
     )
     import service.whatsapp as sw
-    logger.info(f"whatsapp.py loaded from: {getattr(sw, '__file__', 'unknown')} — using plain body mode")
-    logger.info(f"TWILIO_WHATSAPP_FROM = {os.getenv('TWILIO_WHATSAPP_FROM')}")
+    logger.info(f"Green API WhatsApp service loaded from: {getattr(sw, '__file__', 'unknown')}")
+    logger.info(f"GREEN_API_INSTANCE = {os.getenv('GREEN_API_INSTANCE')}")
     yield
     logger.info("Shutting down sva.ai backend services.")
 
@@ -107,7 +107,7 @@ app.include_router(voice_router)
 
 
 # -----------------------------------------------------------------------------
-# Twilio WhatsApp Webhook Endpoints
+# WhatsApp Webhook Endpoints
 # -----------------------------------------------------------------------------
 @app.get("/webhook/whatsapp", tags=["WhatsApp Webhook"])
 async def whatsapp_webhook_verify():
@@ -198,7 +198,7 @@ async def whatsapp_webhook(
     except Exception as e:
         logger.error(f"Webhook error: {e}")
 
-    # Always return 200 to Twilio
+    # Always return 200
     return {"status": "ok"}
 
 
