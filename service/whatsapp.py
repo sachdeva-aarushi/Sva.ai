@@ -2,6 +2,7 @@
 Twilio WhatsApp outreach service for sva.ai sandbox.
 """
 import asyncio
+import json
 import logging
 import os
 import time
@@ -79,23 +80,17 @@ def send_whatsapp_caregiver_invite(
 
         client = Client(account_sid, auth_token)
 
-        body = (
-            f"Hi {caregiver_name}! New care request on sva.ai\n\n"
-            f"Patient: {patient_name}\n"
-            f"Needs: {care_type}\n"
-            f"City: {city}\n"
-            f"Urgency: {urgency}\n\n"
-            f"Reply *ACCEPT {match_id}* to accept\n"
-            f"Reply *DECLINE {match_id}* to decline"
-        )
-
         message = client.messages.create(
             from_=from_number,
             to=to_number,
-            body=body,
+            content_sid="HXb5b62575e6e4ff6129ad7c8efe1f983e",
+            content_variables=json.dumps({
+                "1": caregiver_name,
+                "2": "Your appointment details are ready",
+            }),
         )
 
-        logger.info(f"WhatsApp sent to caregiver {caregiver_name}: {message.sid}")
+        logger.info(f"WhatsApp sent: {message.sid}")
         return WhatsAppResult(True)
 
     except Exception as e:
@@ -132,26 +127,21 @@ def send_whatsapp_patient_confirmation(
 
         client = Client(account_sid, auth_token)
 
-        body = (
-            f"Hi {patient_name}! Your care request is confirmed.\n\n"
-            f"Caregiver: {caregiver_name}\n"
-            f"Service: {care_type}\n"
-            f"Distance: {distance_km}km away\n\n"
-            f"They will contact you shortly.\n"
-            f"Reference: {session_id}"
-        )
-
         message = client.messages.create(
             from_=from_number,
             to=to_number,
-            body=body,
+            content_sid="HXb5b62575e6e4ff6129ad7c8efe1f983e",
+            content_variables=json.dumps({
+                "1": patient_name,
+                "2": f"Your caregiver {caregiver_name} is {distance_km}km away",
+            }),
         )
 
-        logger.info(f"Confirmation sent to patient {patient_name}: {message.sid}")
+        logger.info(f"WhatsApp sent: {message.sid}")
         return WhatsAppResult(True)
 
     except Exception as e:
-        logger.error(f"Patient confirmation failed: {e}")
+        logger.error(f"WhatsApp send failed: {e}")
         return WhatsAppResult(False)
 
 
