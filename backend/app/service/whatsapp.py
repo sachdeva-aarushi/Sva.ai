@@ -164,6 +164,8 @@ async def run_outreach_loop(patient_id: Any, matches: List[Any], urgency: str) -
       same_day  -> 15 minutes
       routine   -> 30 minutes
     """
+    OVERRIDE_CAREGIVER_PHONE = os.getenv("OVERRIDE_CAREGIVER_PHONE")
+
     logger.info(
         f"Starting WhatsApp outreach loop | patient_id={patient_id} | "
         f"matches_count={len(matches) if matches else 0} | urgency={urgency}"
@@ -253,18 +255,19 @@ async def run_outreach_loop(patient_id: Any, matches: List[Any], urgency: str) -
             if not caregiver_name:
                 caregiver_name = "Caregiver"
 
-            # 1b. Update matches table: set status="outreach_sent" for this match
+            # 1b. Update matches table: set status="pending" for this match
             try:
                 supabase.table("matches").update({
-                    "status": "outreach_sent",
+                    "status": "pending",
                     "wa_sent_at": datetime.now(timezone.utc).isoformat(),
                 }).eq("id", str(match_id)).execute()
             except Exception as e:
-                logger.error(f"Error updating match {match_id} status to outreach_sent: {e}")
+                logger.error(f"Error updating match {match_id} status to pending: {e}")
 
-            # 1c. Call send_whatsapp_caregiver_invite()
+            # 1c. Call send_whatsapp_caregiver_invite() with phone override support
+            phone = OVERRIDE_CAREGIVER_PHONE if OVERRIDE_CAREGIVER_PHONE else caregiver_phone
             send_whatsapp_caregiver_invite(
-                caregiver_phone=caregiver_phone,
+                caregiver_phone=phone,
                 caregiver_name=caregiver_name,
                 patient_name=patient_name,
                 care_type=patient_care_type,
@@ -312,7 +315,7 @@ async def run_outreach_loop(patient_id: Any, matches: List[Any], urgency: str) -
 
                     break
 
-                elif current_status == "declined":
+                elif current_status in ("declined", "cancelled", "expired"):
                     logger.info(f"Caregiver {caregiver_id} DECLINED match {match_id}. Moving to next.")
                     break
 
@@ -320,13 +323,16 @@ async def run_outreach_loop(patient_id: Any, matches: List[Any], urgency: str) -
                 # Acceptance achieved; done!
                 return
 
-            if current_status != "declined":
+            if current_status not in ("declined", "cancelled", "expired"):
                 # Timeout reached
-                logger.info(f"Match {match_id} timed out after {timeout_seconds}s. Marking as timed_out.")
+                logger.info(f"Match {match_id} timed out after {timeout_seconds}s. Marking as cancelled.")
                 try:
-                    supabase.table("matches").update({"status": "timed_out"}).eq("id", str(match_id)).execute()
-                except Exception as e:
-                    logger.error(f"Error marking match {match_id} as timed_out: {e}")
+                    supabase.table("matches").update({"status": "cancelled"}).eq("id", str(match_id)).execute()
+                except Exception:
+                    try:
+                        supabase.table("matches").update({"status": "expired"}).eq("id", str(match_id)).execute()
+                    except Exception as e:
+                        logger.error(f"Error marking match {match_id} as cancelled: {e}")
 
         # 2. If all caregivers exhausted without acceptance
         if not any_accepted:

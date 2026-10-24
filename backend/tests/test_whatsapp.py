@@ -151,6 +151,48 @@ async def test_run_outreach_loop_accepted(twilio_env):
 
 
 @pytest.mark.asyncio
+async def test_run_outreach_loop_override_phone(twilio_env, monkeypatch):
+    monkeypatch.setenv("OVERRIDE_CAREGIVER_PHONE", "+919999999999")
+    mock_supabase = MagicMock()
+    mock_patients = MagicMock()
+    mock_patients.select.return_value.eq.return_value.execute.return_value = MagicMock(
+        data=[{"id": "p-1", "name": "Daadi Devi", "phone_number": "9999999999", "city": "Delhi", "care_type": "nurse"}]
+    )
+    mock_caregivers = MagicMock()
+    mock_caregivers.select.return_value.eq.return_value.execute.return_value = MagicMock(
+        data=[{"id": "cg-1", "name": "Priya Sharma", "phone_number": "9876543210"}]
+    )
+    mock_matches = MagicMock()
+    mock_matches.select.return_value.eq.return_value.execute.return_value = MagicMock(
+        data=[{"status": "accepted"}]
+    )
+
+    def table_router(table_name):
+        if table_name == "patients":
+            return mock_patients
+        elif table_name == "caregivers":
+            return mock_caregivers
+        elif table_name == "matches":
+            return mock_matches
+        return MagicMock()
+
+    mock_supabase.table.side_effect = table_router
+    matches_input = [
+        {"id": "m-1", "patient_id": "p-1", "caregiver_id": "cg-1", "distance_km": 1.8, "name": "Priya Sharma"}
+    ]
+
+    with patch("db.supabase_client.get_supabase_client", return_value=mock_supabase), \
+         patch("service.whatsapp.send_whatsapp_caregiver_invite", return_value=True) as mock_invite, \
+         patch("service.whatsapp.send_whatsapp_patient_confirmation", return_value=True), \
+         patch("asyncio.sleep", return_value=None):
+
+        await run_outreach_loop(patient_id="p-1", matches=matches_input, urgency="immediate")
+
+        mock_invite.assert_called_once()
+        assert mock_invite.call_args[1]["caregiver_phone"] == "+919999999999"
+
+
+@pytest.mark.asyncio
 async def test_run_outreach_loop_all_exhausted(twilio_env):
     mock_supabase = MagicMock()
 
