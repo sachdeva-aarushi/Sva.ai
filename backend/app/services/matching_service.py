@@ -1,9 +1,8 @@
-from typing import List, Optional, Dict
-from app.domain.models import MatchCandidate, PatientCase, CaregiverProfile
-from app.domain.enums import CareCategory
+from typing import List, Optional
+from app.domain.models import MatchCandidate
 from app.algorithms.matching_engine import CaregiverMatchingEngine
 from app.schemas.matching import MatchingWeightsOverride
-from app.repositories.base import ICaregiverRepository, IPatientCaseRepository, ITriageAssessmentRepository
+from app.repositories.base import ICaregiverRepository, IPatientCaseRepository
 from app.services.triage_service import TriageService
 from app.core.exceptions import EntityNotFoundException, EmergencyTriageException
 from app.core.config import settings

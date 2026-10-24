@@ -1,4 +1,3 @@
-import pytest
 from app.algorithms.distance import haversine_distance_km
 
 

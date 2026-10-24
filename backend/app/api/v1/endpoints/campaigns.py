@@ -1,5 +1,4 @@
 from fastapi import APIRouter, Depends, status
-from typing import List
 
 from app.schemas.campaign import (
     CampaignCreateRequest,

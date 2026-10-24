@@ -1,11 +1,8 @@
 import pytest
-from datetime import datetime, timezone, timedelta
 from app.api.deps import Container
 from app.domain.enums import (
     CampaignStatus,
     RequestStatus,
-    CampaignFailureOutcome,
-    CareCategory,
 )
 from app.schemas.intake import IntakeCreateRequest
 

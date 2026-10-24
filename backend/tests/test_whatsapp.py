@@ -1,10 +1,9 @@
-import os
 import pytest
 from unittest.mock import patch, MagicMock
 from httpx import AsyncClient, ASGITransport
 
 from app.main import app
-from service.whatsapp import (
+from app.service.whatsapp import (
     send_whatsapp_caregiver_invite,
     send_whatsapp_patient_confirmation,
     run_outreach_loop,
@@ -122,9 +121,9 @@ async def test_run_outreach_loop_accepted(green_api_env):
         {"id": "m-1", "patient_id": "p-1", "caregiver_id": "cg-1", "distance_km": 1.8, "name": "Priya Sharma"}
     ]
 
-    with patch("db.supabase_client.get_supabase_client", return_value=mock_supabase), \
-         patch("service.whatsapp.send_whatsapp_caregiver_invite", return_value=True) as mock_invite, \
-         patch("service.whatsapp.send_whatsapp_patient_confirmation", return_value=True) as mock_confirm, \
+    with patch("app.db.supabase_client.get_supabase_client", return_value=mock_supabase), \
+         patch("app.service.whatsapp.send_whatsapp_caregiver_invite", return_value=True) as mock_invite, \
+         patch("app.service.whatsapp.send_whatsapp_patient_confirmation", return_value=True) as mock_confirm, \
          patch("asyncio.sleep", return_value=None):
 
         await run_outreach_loop(patient_id="p-1", matches=matches_input, urgency="immediate")
@@ -165,9 +164,9 @@ async def test_run_outreach_loop_override_phone(green_api_env, monkeypatch):
         {"id": "m-1", "patient_id": "p-1", "caregiver_id": "cg-1", "distance_km": 1.8, "name": "Priya Sharma"}
     ]
 
-    with patch("db.supabase_client.get_supabase_client", return_value=mock_supabase), \
-         patch("service.whatsapp.send_whatsapp_caregiver_invite", return_value=True) as mock_invite, \
-         patch("service.whatsapp.send_whatsapp_patient_confirmation", return_value=True), \
+    with patch("app.db.supabase_client.get_supabase_client", return_value=mock_supabase), \
+         patch("app.service.whatsapp.send_whatsapp_caregiver_invite", return_value=True) as mock_invite, \
+         patch("app.service.whatsapp.send_whatsapp_patient_confirmation", return_value=True), \
          patch("asyncio.sleep", return_value=None):
 
         await run_outreach_loop(patient_id="p-1", matches=matches_input, urgency="immediate")
@@ -208,9 +207,9 @@ async def test_run_outreach_loop_all_exhausted(green_api_env):
         {"id": "m-1", "patient_id": "p-1", "caregiver_id": "cg-1", "distance_km": 1.8}
     ]
 
-    with patch("db.supabase_client.get_supabase_client", return_value=mock_supabase), \
-         patch("service.whatsapp.send_whatsapp_caregiver_invite", return_value=True), \
-         patch("service.whatsapp.send_whatsapp_patient_confirmation") as mock_confirm, \
+    with patch("app.db.supabase_client.get_supabase_client", return_value=mock_supabase), \
+         patch("app.service.whatsapp.send_whatsapp_caregiver_invite", return_value=True), \
+         patch("app.service.whatsapp.send_whatsapp_patient_confirmation") as mock_confirm, \
          patch("asyncio.sleep", return_value=None):
 
         await run_outreach_loop(patient_id="p-1", matches=matches_input, urgency="routine")
@@ -260,8 +259,8 @@ async def test_webhook_post_accept_form(green_api_env):
     }
 
     transport = ASGITransport(app=app)
-    with patch("db.supabase_client.get_supabase_client", return_value=mock_supabase), \
-         patch("service.whatsapp.send_whatsapp_patient_confirmation") as mock_confirm:
+    with patch("app.db.supabase_client.get_supabase_client", return_value=mock_supabase), \
+         patch("app.service.whatsapp.send_whatsapp_patient_confirmation") as mock_confirm:
         async with AsyncClient(transport=transport, base_url="http://test") as client:
             res = await client.post("/webhook/whatsapp", data=form_data)
             assert res.status_code == 200
@@ -292,7 +291,7 @@ async def test_webhook_post_decline_form(green_api_env):
     }
 
     transport = ASGITransport(app=app)
-    with patch("db.supabase_client.get_supabase_client", return_value=mock_supabase):
+    with patch("app.db.supabase_client.get_supabase_client", return_value=mock_supabase):
         async with AsyncClient(transport=transport, base_url="http://test") as client:
             res = await client.post("/webhook/whatsapp", data=form_data)
             assert res.status_code == 200
@@ -341,8 +340,8 @@ async def test_webhook_post_green_api_json_accept(green_api_env):
     }
 
     transport = ASGITransport(app=app)
-    with patch("db.supabase_client.get_supabase_client", return_value=mock_supabase), \
-         patch("service.whatsapp.send_whatsapp_patient_confirmation") as mock_confirm:
+    with patch("app.db.supabase_client.get_supabase_client", return_value=mock_supabase), \
+         patch("app.service.whatsapp.send_whatsapp_patient_confirmation") as mock_confirm:
         async with AsyncClient(transport=transport, base_url="http://test") as client:
             res = await client.post("/webhook/whatsapp", json=green_payload)
             assert res.status_code == 200
@@ -372,7 +371,7 @@ async def test_webhook_post_green_api_json_decline(green_api_env):
     }
 
     transport = ASGITransport(app=app)
-    with patch("db.supabase_client.get_supabase_client", return_value=mock_supabase):
+    with patch("app.db.supabase_client.get_supabase_client", return_value=mock_supabase):
         async with AsyncClient(transport=transport, base_url="http://test") as client:
             res = await client.post("/webhook/whatsapp", json=green_payload)
             assert res.status_code == 200

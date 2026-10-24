@@ -1,15 +1,14 @@
-from typing import List, Tuple, Optional
+from typing import List
 from datetime import datetime, timezone
 
 from app.domain.models import (
     PatientCase,
     TriageAssessment,
     EmergencySafetyPlan,
-    SymptomItem,
 )
 from app.domain.enums import CareCategory, UrgencyLevel
 from app.repositories.base import ITriageAssessmentRepository, IPatientCaseRepository
-from app.core.exceptions import EntityNotFoundException, EmergencyTriageException
+from app.core.exceptions import EntityNotFoundException
 from app.core.config import settings
 
 

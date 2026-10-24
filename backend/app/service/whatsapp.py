@@ -4,7 +4,7 @@ import os
 import logging
 import time
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any, List
 
 logger = logging.getLogger("sva.ai.service.whatsapp")
 
@@ -83,7 +83,7 @@ async def run_outreach_loop(patient_id: Any, matches: List[Any], urgency: str) -
     )
 
     try:
-        from db.supabase_client import get_supabase_client
+        from app.db.supabase_client import get_supabase_client
         supabase = get_supabase_client()
         if not supabase:
             logger.error("Database client unavailable for outreach loop.")

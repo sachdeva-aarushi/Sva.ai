@@ -2,11 +2,10 @@ import sys
 from pathlib import Path
 
 backend_dir = Path(__file__).resolve().parent
-backend_app_dir = backend_dir / "app"
-repo_root = backend_dir.parent
 
-for p in [str(backend_dir), str(backend_app_dir), str(repo_root)]:
-    if p not in sys.path:
-        sys.path.insert(0, p)
+if str(backend_dir) not in sys.path:
+    sys.path.insert(0, str(backend_dir))
 
-from app.main import app, whatsapp_webhook_verify, whatsapp_webhook  # noqa: F401
+from app.main import app, whatsapp_webhook, whatsapp_webhook_verify  # noqa: F401
+
+__all__ = ["app", "whatsapp_webhook_verify", "whatsapp_webhook"]

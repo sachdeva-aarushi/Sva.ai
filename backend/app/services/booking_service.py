@@ -1,9 +1,9 @@
 import uuid
 import asyncio
-from typing import Optional, List
+from typing import List
 from datetime import datetime, timezone
 
-from app.domain.models import Booking, MatchingCampaign, CaregiverRequest, PatientCase
+from app.domain.models import Booking
 from app.domain.enums import BookingStatus, CampaignStatus, RequestStatus, MessageIntent
 from app.repositories.base import (
     IBookingRepository,
@@ -140,7 +140,7 @@ class BookingService:
                             campaign_id=campaign.id,
                             simulate_delivery=True,
                         )
-                    except Exception as e:
+                    except Exception:
                         # Notification failure must not roll back confirmed booking
                         pass
 

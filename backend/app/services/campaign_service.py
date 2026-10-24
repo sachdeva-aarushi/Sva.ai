@@ -1,20 +1,16 @@
 import uuid
-from typing import List, Optional
+from typing import Optional
 from datetime import datetime, timezone, timedelta
 
 from app.domain.models import (
     MatchingCampaign,
     CaregiverRequest,
-    PatientCase,
-    MatchCandidate,
-    OutboxMessage,
 )
 from app.domain.enums import (
     CampaignStatus,
     RequestStatus,
     CampaignFailureOutcome,
     MessageIntent,
-    CareCategory,
 )
 from app.repositories.base import (
     IMatchingCampaignRepository,
@@ -106,7 +102,7 @@ class CampaignService:
             )
             # Ensure index has caregivers for this category
             await self.discovery_service.discover_and_index(criteria)
-        except DiscoveryException as e:
+        except DiscoveryException:
             campaign.status = CampaignStatus.DISCOVERY_FAILED
             campaign.failure_outcome = CampaignFailureOutcome.DISCOVERY_FAILURE
             return await self.campaign_repo.update(campaign)

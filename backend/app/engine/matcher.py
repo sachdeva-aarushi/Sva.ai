@@ -34,7 +34,7 @@ def match_caregivers(
     # If caregivers not passed directly, try to load from Supabase
     if caregivers is None:
         try:
-            from api.voice import get_supabase_client
+            from app.api.voice import get_supabase_client
             supabase = get_supabase_client()
             res = supabase.table("caregivers").select("*").eq("status", "active").eq("is_available", True).execute()
             if res and hasattr(res, "data") and res.data:

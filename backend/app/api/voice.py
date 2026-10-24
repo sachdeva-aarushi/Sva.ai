@@ -1,29 +1,14 @@
 import logging
 import os
 import traceback
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Optional, Tuple
 from uuid import uuid4
 
 from fastapi import APIRouter, BackgroundTasks, Request
 from fastapi.responses import JSONResponse
 
-try:
-    from engine.matcher import match_caregivers
-except ImportError:
-    try:
-        from app.engine.matcher import match_caregivers
-    except ImportError:
-        def match_caregivers(lat: float, lng: float, care_type: str, urgency: str, language: str, limit: int = 5, caregivers: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
-            return []
-
-try:
-    from service.whatsapp import run_outreach_loop
-except ImportError:
-    try:
-        from app.service.whatsapp import run_outreach_loop
-    except ImportError:
-        def run_outreach_loop(patient_id: Any, matches: List[Any], urgency: str) -> None:
-            pass
+from app.engine.matcher import match_caregivers
+from app.service.whatsapp import run_outreach_loop
 
 logger = logging.getLogger("sva.ai.voice")
 
@@ -52,18 +37,13 @@ CITY_COORDS: Dict[str, Tuple[float, float]] = {
     "kochi": (9.9312, 76.2673),
 }
 
-DEFAULT_SUPABASE_URL = "https://aplbdeccfqppbizikdbi.supabase.co"
-DEFAULT_SUPABASE_KEY = (
-    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9."
-    "eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFwbGJkZWNjZnFwcGJpemlrZGJpIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc5MjgxOTMxNiwiZXhwIjoyMTA4Mzk1MzE2fQ."
-    "GcLaleXN8s8bIqqkGm5tHq9KMCED4EI5ZaCypnrUnZU"
-)
-
 _supabase_client = None
 
 
 def get_supabase_client():
-    """Lazily initialize or return cached Supabase client with safe fallback."""
+    """Lazily initialize or return cached Supabase client with safe fallback.
+    Reads from environment variables only; raises RuntimeError if missing.
+    """
     global _supabase_client
     if _supabase_client is not None:
         return _supabase_client
@@ -71,15 +51,19 @@ def get_supabase_client():
     url = (
         os.getenv("SUPABASE_URL")
         or os.getenv("NEXT_PUBLIC_SUPABASE_URL")
-        or DEFAULT_SUPABASE_URL
     )
     key = (
         os.getenv("SUPABASE_SERVICE_ROLE_KEY")
         or os.getenv("SUPABASE_KEY")
         or os.getenv("SUPABASE_ANON_KEY")
         or os.getenv("SUPABASE_SECRET_KEY")
-        or DEFAULT_SUPABASE_KEY
     )
+
+    if not url or not key:
+        raise RuntimeError(
+            "Supabase configuration missing: SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (or SUPABASE_KEY) "
+            "must be set in environment variables."
+        )
 
     try:
         from supabase import create_client

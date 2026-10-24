@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.core.exceptions import SvaAIException
 from app.api.v1.api import api_router
-from api.voice import router as voice_router
+from app.api.voice import router as voice_router
 
 # Configure structured logging
 logging.basicConfig(
@@ -29,7 +29,7 @@ async def lifespan(app: FastAPI):
         f"Distance={settings.WEIGHT_DISTANCE}, Availability={settings.WEIGHT_AVAILABILITY}, "
         f"Language={settings.WEIGHT_LANGUAGE}, Rating={settings.WEIGHT_RATING}"
     )
-    import service.whatsapp as sw
+    import app.service.whatsapp as sw
     logger.info(f"Green API WhatsApp service loaded from: {getattr(sw, '__file__', 'unknown')}")
     logger.info(f"GREEN_API_INSTANCE = {os.getenv('GREEN_API_INSTANCE')}")
     yield
@@ -159,7 +159,7 @@ async def whatsapp_webhook(request: Request):
             match_id = parts[1]
             new_status = "accepted" if action == "ACCEPT" else "declined"
 
-            from db.supabase_client import get_supabase_client
+            from app.db.supabase_client import get_supabase_client
             supabase = get_supabase_client()
             if supabase:
                 supabase.table("matches").update({"status": new_status}).eq("id", match_id).execute()
@@ -183,10 +183,7 @@ async def whatsapp_webhook(request: Request):
                         caregiver = match.data.get("caregivers", {}) or {}
                         patient_id = match.data.get("patient_id")
 
-                        try:
-                            from service.whatsapp import send_whatsapp_patient_confirmation
-                        except ImportError:
-                            from app.service.whatsapp import send_whatsapp_patient_confirmation
+                        from app.service.whatsapp import send_whatsapp_patient_confirmation
 
                         # Send confirmation to patient
                         import inspect

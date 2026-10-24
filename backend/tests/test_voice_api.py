@@ -76,9 +76,9 @@ async def test_voice_submit_json_success():
         {"id": "cg-2", "name": "Rajesh Kumar", "score": 0.88, "distance_km": 4.12},
     ]
 
-    with patch("api.voice.get_supabase_client", return_value=mock_supabase), \
-         patch("api.voice.match_caregivers", return_value=mock_matches), \
-         patch("api.voice.run_outreach_loop") as mock_outreach:
+    with patch("app.api.voice.get_supabase_client", return_value=mock_supabase), \
+         patch("app.api.voice.match_caregivers", return_value=mock_matches), \
+         patch("app.api.voice.run_outreach_loop") as mock_outreach:
 
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
             response = await ac.post(
@@ -150,9 +150,9 @@ async def test_voice_submit_form_data():
         {"id": "cg-paramedic-1", "name": "Amit Singh", "score": 0.92, "distance_km": 1.78}
     ]
 
-    with patch("api.voice.get_supabase_client", return_value=mock_supabase), \
-         patch("api.voice.match_caregivers", return_value=mock_matches), \
-         patch("api.voice.run_outreach_loop"):
+    with patch("app.api.voice.get_supabase_client", return_value=mock_supabase), \
+         patch("app.api.voice.match_caregivers", return_value=mock_matches), \
+         patch("app.api.voice.run_outreach_loop"):
 
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
             response = await ac.post(
@@ -205,9 +205,9 @@ async def test_voice_submit_query_params():
         {"id": "cg-gp-1", "name": "Dr. Sneha Roy", "score": 0.98, "distance_km": 5.0}
     ]
 
-    with patch("api.voice.get_supabase_client", return_value=mock_supabase), \
-         patch("api.voice.match_caregivers", return_value=mock_matches), \
-         patch("api.voice.run_outreach_loop"):
+    with patch("app.api.voice.get_supabase_client", return_value=mock_supabase), \
+         patch("app.api.voice.match_caregivers", return_value=mock_matches), \
+         patch("app.api.voice.run_outreach_loop"):
 
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
             response = await ac.post(
@@ -245,8 +245,8 @@ async def test_voice_submit_no_match_found():
 
     mock_supabase.table.side_effect = table_router
 
-    with patch("api.voice.get_supabase_client", return_value=mock_supabase), \
-         patch("api.voice.match_caregivers", return_value=[]):
+    with patch("app.api.voice.get_supabase_client", return_value=mock_supabase), \
+         patch("app.api.voice.match_caregivers", return_value=[]):
 
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
             response = await ac.post(
@@ -267,7 +267,7 @@ async def test_voice_submit_no_match_found():
 
 @pytest.mark.asyncio
 async def test_voice_submit_exception_handling():
-    with patch("api.voice.get_supabase_client", side_effect=RuntimeError("Supabase connection error")):
+    with patch("app.api.voice.get_supabase_client", side_effect=RuntimeError("Supabase connection error")):
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
             response = await ac.post(
                 "/voice/submit",

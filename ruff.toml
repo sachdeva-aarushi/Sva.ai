@@ -1,0 +1,33 @@
+# Ruff configuration for sva.ai
+target-version = "py311"
+line-length = 100
+
+exclude = [
+    ".git",
+    ".pytest_cache",
+    ".venv",
+    "venv",
+    "env",
+    "frontend",
+    "node_modules",
+    "dist",
+    "build",
+    "*.egg-info",
+]
+
+[lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+]
+ignore = [
+    "E501",  # line length
+    "E402",  # module level import not at top of file (sys.path manipulation in entrypoints)
+    "B008",  # do not perform function calls in argument defaults
+]
+
+[lint.per-file-ignores]
+"__init__.py" = ["F401", "F403"]
+"main.py" = ["F401"]
+"backend/main.py" = ["F401"]

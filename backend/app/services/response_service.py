@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from typing import Optional, Tuple
 
 from app.domain.models import CaregiverRequest, Booking
-from app.domain.enums import RequestStatus, CampaignStatus
+from app.domain.enums import RequestStatus
 from app.repositories.base import ICaregiverRequestRepository, IMatchingCampaignRepository
 from app.services.booking_service import BookingService
 from app.services.campaign_service import CampaignService

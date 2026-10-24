@@ -25,8 +25,14 @@ wheels/
 .installed.cfg
 *.egg
 
-# Virtual environments
+# Environment variables and secrets
 .env
+.env.*
+.env.local
+.env.*.local
+!.env.example
+
+# Virtual environments
 .venv/
 venv/
 ENV/
@@ -43,3 +49,6 @@ env/
 .coverage
 htmlcov/
 *.log
+
+SVA_BUILD_PLAN.md
+AGENTS.md
