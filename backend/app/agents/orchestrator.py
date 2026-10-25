@@ -198,7 +198,7 @@ class Orchestrator:
 
         # 5. If emergency/crisis → preempt immediately without entering async block
         if verdict.level in (SafetyLevel.EMERGENCY, SafetyLevel.CRISIS_MENTAL):
-            state, response = await self._handle_safety_preemption(verdict, state)
+            state, response = await self._handle_safety_preemption(verdict, state, user_input=user_input)
         else:
             # 6. The rest of the pipeline runs under a wall-clock timeout
             try:
@@ -236,6 +236,7 @@ class Orchestrator:
         self,
         verdict,
         state: ConversationState,
+        user_input: str = "",
     ) -> Tuple[ConversationState, ChatResponse]:
         """Handle EMERGENCY and CRISIS_MENTAL gate hits — zero LLM calls."""
 
@@ -292,38 +293,42 @@ class Orchestrator:
             )
 
         # CRISIS_MENTAL
+        from app.agents.mental_health import MentalHealthAgent, MentalHealthLevel
+        mh_assessment = MentalHealthAgent.evaluate(user_input, state)
+
         state.fsm_state = OrchestratorState.CRISIS_SUPPORT
         state.incident_id = incident_id
-        reply = (
-            "आप अकेले नहीं हैं और मदद तुरंत उपलब्ध है। "
-            "Tele-MANAS हेल्पलाइन 14416 (24x7 मुफ़्त राष्ट्रीय) या 112 पर कॉल करें। "
-            "क्या आप अभी सुरक्षित जगह हैं? मैं आपके साथ हूँ।"
-            if is_hi else
-            "You are not alone — help is available right now. "
-            "Please call Tele-MANAS at 14416 (24×7 free national helpline) or KIRAN at 1800-599-0019. "
-            "Are you in a safe place right now? I am here with you."
-        )
+
+        if mh_assessment.needs_checkin:
+            state.slots["checkin_scheduled"] = "1h"
+        if mh_assessment.offer_trusted_contact:
+            state.slots["trusted_contact_offered"] = "true"
+
+        # Crisis path MUST NEVER offer booking as first action
+        quick_replies = [q for q in mh_assessment.quick_replies if "book" not in q.lower()]
+
         return state, ChatResponse(
-            reply=reply,
-            quick_replies=["Call 14416", "Call 112", "I am safe now"],
+            reply=mh_assessment.reply_text,
+            quick_replies=quick_replies,
             state=state.fsm_state.value,
             triage={
-                "care_type": "emergency_referral",
-                "urgency": "immediate",
-                "red_flags": verdict.rules_hit,
-                "reasoning": "Mental health crisis detected (deterministic rules).",
+                "care_type": mh_assessment.recommended_care_type or "emergency_referral",
+                "urgency": mh_assessment.urgency,
+                "red_flags": mh_assessment.triggers or verdict.rules_hit,
+                "reasoning": f"Mental health {mh_assessment.level.value} detected (deterministic rules).",
             },
             emergency={
                 "incident_id": incident_id,
-                "numbers": {
-                    "tele_manas": "14416",
-                    "kiran": "1800-599-0019",
-                    "emergency": "112",
+                "numbers": mh_assessment.helplines or {
+                    "tele_manas": "14416 (verify before demo)",
+                    "kiran": "1800-599-0019 (verify before demo)",
+                    "emergency": "112 (verify before demo)",
                 },
                 "steps": [
                     "Call Tele-MANAS 14416",
                     "Talk to someone you trust",
                     "Stay in a safe place",
+                    "Unlock door for help",
                 ],
             },
         )

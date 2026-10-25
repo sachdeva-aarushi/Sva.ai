@@ -48,15 +48,16 @@ class SafetyGateStub:
     ) -> SafetyVerdict:
         t_lower = text.lower()
 
-        # Mental health crisis check
-        for phrase in cls.CRISIS_WORDS:
-            if phrase in t_lower:
-                return SafetyVerdict(
-                    level=SafetyLevel.CRISIS_MENTAL,
-                    rules_hit=[f"crisis_{phrase.replace(' ', '_')}"],
-                    category="mental_health",
-                    confidence=1.0,
-                )
+        # Mental health crisis check via MentalHealthAgent (handles negations & figurative expressions)
+        from app.agents.mental_health import MentalHealthAgent, MentalHealthLevel
+        mh_level, mh_triggers = MentalHealthAgent.classify(text)
+        if mh_level in (MentalHealthLevel.CRISIS, MentalHealthLevel.IDEATION):
+            return SafetyVerdict(
+                level=SafetyLevel.CRISIS_MENTAL,
+                rules_hit=[f"crisis_{mh_level.value.lower()}"] + mh_triggers,
+                category="mental_health",
+                confidence=1.0,
+            )
 
         # Check for explicit red flags
         for phrase in cls.EMERGENCY_WORDS:

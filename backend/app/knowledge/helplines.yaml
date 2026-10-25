@@ -1,0 +1,42 @@
+# Verified Indian Crisis and Mental Health Helplines
+# IMPORTANT: Mark every number "verify before demo" in production user interfaces.
+
+tele_manas:
+  name: "Tele-MANAS (National Tele Mental Health Programme)"
+  number_short: "14416"
+  number_toll_free: "1800-891-4416"
+  hours: "24x7"
+  cost: "Free"
+  languages: ["Hindi", "English", "Regional Indian Languages"]
+  verification_status: "verify before demo"
+  operator: "Government of India / NIMHANS"
+
+kiran:
+  name: "KIRAN Mental Health Helpline"
+  number: "1800-599-0019"
+  hours: "24x7"
+  cost: "Free"
+  languages: ["Hindi", "English", "13 Indian Languages"]
+  verification_status: "verify before demo"
+  operator: "Department of Empowerment of Persons with Disabilities"
+
+emergency:
+  name: "National Emergency Number"
+  number: "112"
+  hours: "24x7"
+  cost: "Free"
+  verification_status: "verify before demo"
+
+childline:
+  name: "Childline India (for minors & distress)"
+  number: "1098"
+  hours: "24x7"
+  cost: "Free"
+  verification_status: "verify before demo"
+
+senior_citizen:
+  name: "Elderline (National Helpline for Senior Citizens)"
+  number: "14567"
+  hours: "08:00 - 20:00"
+  cost: "Free"
+  verification_status: "verify before demo"

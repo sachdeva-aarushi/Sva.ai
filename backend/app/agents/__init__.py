@@ -19,6 +19,7 @@ from app.agents.stubs import (
 )
 from app.agents.intent import IntentAgent
 from app.agents.verifier import Verifier
+from app.agents.mental_health import MentalHealthAgent, MentalHealthLevel
 
 __all__ = [
     "OrchestratorState",
@@ -38,4 +39,6 @@ __all__ = [
     "VerifierStub",
     "IntentAgent",
     "Verifier",
+    "MentalHealthAgent",
+    "MentalHealthLevel",
 ]
