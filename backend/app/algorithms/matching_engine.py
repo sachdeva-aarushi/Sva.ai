@@ -295,12 +295,16 @@ class CaregiverMatchingEngine:
         matches = sum(1 for t in tags if t.lower().strip() in _ALL_POSITIVE_TAGS)
         return round(min(1.0, 0.5 + 0.1 * matches), 3)
 
-    def compute_response_rate(self, caregiver: CaregiverProfile) -> float:
+    def compute_response_rate(
+        self,
+        caregiver: CaregiverProfile,
+        campaign_history: Optional[List[Dict[str, Any]]] = None,
+    ) -> float:
         """
-        Historical accept-rate for campaign invites.
-        When stored on caregiver model (future) read from there; defaults to 0.95.
+        Historical accept-rate for campaign invites with Bayesian Laplace smoothing.
         """
-        return float(getattr(caregiver, "response_rate", 0.95))
+        from app.algorithms.review_analysis import compute_response_rate as calc_rr
+        return calc_rr(caregiver, campaign_history)
 
     # ─────────────── Explanation template (no LLM) ────────────────────────────
 
@@ -310,28 +314,38 @@ class CaregiverMatchingEngine:
         breakdown: ScoreBreakdown,
         distance_km: float,
         lang: str = "en",
+        matched_skills: Optional[List[str]] = None,
+        review_tags: Optional[List[str]] = None,
     ) -> str:
         """
         Builds a natural-language reason string from ScoreBreakdown — zero LLM.
-
-        Example (en): "Ritu is 2.1 km away, rated 4.7★ (Bayesian), speaks Hindi,
-                        and is free at 2 PM. Strong match for fever + cough."
         """
-        dist_str = f"{distance_km:.1f} km away" if 0 <= distance_km < float("inf") else "in your area"
-        slot_str = caregiver.available_slots[0] if caregiver.available_slots else "flexible timing"
-        lang_str = caregiver.languages[0] if caregiver.languages else "local language"
+        from app.algorithms.matching_explanation import format_explanation_template
+        return format_explanation_template(
+            caregiver=caregiver,
+            breakdown=breakdown,
+            distance_km=distance_km,
+            lang=lang,
+            matched_skills=matched_skills,
+            review_tags=review_tags,
+        )
 
-        skill_note = "strong clinical skill match" if breakdown.skill_match >= 0.9 else "good skill match"
-        rating_stars = f"{caregiver.rating:.1f}★"
+    format_explanation = format_explanation_from_breakdown
 
-        if lang == "hi":
-            return (
-                f"{caregiver.name} {dist_str} हैं, {rating_stars} रेटिंग है, "
-                f"{lang_str} में बात करते हैं और {slot_str} में उपलब्ध हैं।"
-            )
-        return (
-            f"{caregiver.name} is {dist_str}, rated {rating_stars}, "
-            f"speaks {lang_str}, available for {slot_str} — {skill_note}."
+    async def polish_explanation(
+        self,
+        explanation: str,
+        caregiver: CaregiverProfile,
+        state: Optional[Any] = None,
+        profile: Optional[Dict[str, Any]] = None,
+    ) -> str:
+        """Polishes explanation with LLM, strictly guarded by Verifier output safety gate."""
+        from app.algorithms.matching_explanation import polish_explanation_with_llm
+        return await polish_explanation_with_llm(
+            explanation=explanation,
+            caregiver=caregiver,
+            state=state,
+            profile=profile,
         )
 
     # kept for backward compat (used by older code)

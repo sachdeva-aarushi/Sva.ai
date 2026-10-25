@@ -79,6 +79,7 @@ class CaregiverProfile(BaseModel):
     rating: float = 4.5  # 0.0 - 5.0
     total_visits: int = 10
     available_slots: List[str] = Field(default_factory=list)  # e.g., ["today_2pm", "today_4pm", "same_day"]
+    response_rate: float = 0.95  # Historical campaign accept-rate [0.0, 1.0]
     source_url: Optional[str] = None
     discovery_timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     provenance: str = "internal_directory"

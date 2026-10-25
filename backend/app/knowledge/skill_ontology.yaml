@@ -3,9 +3,9 @@
 # Used by matching_engine.py: compute_skill_score() + care_type gate.
 #
 # Rules:
-#  - symptom_to_skills: keyword -> required skills (bonus scoring on match)
+#  - symptom_to_skills: keyword/symptom cluster -> required skills
 #  - care_type_to_skills: care_type -> must-have skills for role compatibility gate
-#  - review_tags_positive: trusted review phrases that add rating bonus
+#  - review_tag_rules: rule-based Hindi/English/Hinglish phrase extraction -> tag + sentiment
 
 symptom_to_skills:
   fever:
@@ -20,6 +20,10 @@ symptom_to_skills:
     - wound_dressing
     - asepsis
     - infection_control
+  wound_dressing:
+    - wound_dressing
+    - asepsis
+    - infection_control
   injury:
     - basic_trauma
     - wound_dressing
@@ -28,7 +32,16 @@ symptom_to_skills:
     - iv_infusion
     - cannula_care
     - medication_admin
+  infusion:
+    - iv_infusion
+    - cannula_care
+    - medication_admin
   post_op:
+    - post_op_care
+    - surgical_wound
+    - vitals_monitoring
+    - drain_management
+  post_op_care:
     - post_op_care
     - surgical_wound
     - vitals_monitoring
@@ -37,7 +50,16 @@ symptom_to_skills:
     - catheter_care
     - infection_control
     - urological_monitoring
+  catheter_care:
+    - catheter_care
+    - infection_control
+    - urological_monitoring
   elderly:
+    - elderly_care
+    - mobility_assistance
+    - fall_prevention
+    - dementia_support
+  elderly_care:
     - elderly_care
     - mobility_assistance
     - fall_prevention
@@ -46,14 +68,27 @@ symptom_to_skills:
     - pediatric_care
     - child_vitals
     - growth_monitoring
+  pediatric_care:
+    - pediatric_care
+    - child_vitals
+    - growth_monitoring
   physiotherapy:
     - physiotherapy
     - mobility_support
     - exercise_therapy
+    - rehabilitation_exercises
   mental_health:
     - mental_health_counselling
     - crisis_deescalation
     - active_listening
+  mental_health_counselling:
+    - mental_health_counselling
+    - crisis_deescalation
+    - active_listening
+  vitals_monitoring:
+    - vitals_monitoring
+    - blood_pressure_monitoring
+    - temperature_management
   stroke:
     - neurological_monitoring
     - rehabilitation_exercises
@@ -73,8 +108,13 @@ symptom_to_skills:
 
 # Care-type role-compatibility gate:
 # A caregiver's skills must overlap with at least 1 skill here to pass the gate.
-# Zero overlap → skill_score capped at base (no bonus), NOT ineligible.
 care_type_to_skills:
+  paramedic:
+    - basic_trauma
+    - vitals_monitoring
+    - triage_assessment
+    - oxygen_admin
+    - aed_operation
   paramedic_home_visit:
     - basic_trauma
     - vitals_monitoring
@@ -88,6 +128,9 @@ care_type_to_skills:
     - catheter_care
     - vitals_monitoring
     - post_op_care
+    - elderly_care
+    - pediatric_care
+    - child_vitals
   gp_teleconsult:
     - clinical_history_taking
     - teleconsultation
@@ -99,8 +142,51 @@ care_type_to_skills:
     - emergency_protocol
     - trauma_management
 
-# Review tags: these are trusted positive phrases from patient feedback.
-# Used in compute_review_tags_score().
+# Canonical review tag rules (rule-based pattern matching in English, Hindi & Hinglish)
+review_tag_rules:
+  # Punctuality
+  - pattern: "(?i)\\b(time\\s+par\\s+aaye|samay\\s+par\\s+aaye|punctual|on\\s+time|time\\s+par|samay\\s+par)\\b"
+    tag: "punctual"
+    sentiment: 1.0
+  # Good behaviour & bedside manner
+  - pattern: "(?i)\\b(behaviour\\s+achha|achha\\s+vyavahar|accha\\s+vyavahar|behavior\\s+good|polite|well\\s+mannered|shishtachar|bahut\\s+achhe)\\b"
+    tag: "good_behavior"
+    sentiment: 1.0
+  # Elderly patience
+  - pattern: "(?i)\\b(elderly\\s+ke\\s+saath\\s+patient|patient\\s+with\\s+elderly|patient\\s+with\\s+seniors|bujurgon\\s+ka\\s+dhyan|elderly\\s+friendly)\\b"
+    tag: "patient_with_elderly"
+    sentiment: 1.0
+  # Gentleness / pain-free
+  - pattern: "(?i)\\b(gentle|soft\\s+spoken|careful|dard\\s+nahi\\s+hua|pyar\\s+se|bina\\s+dard)\\b"
+    tag: "gentle"
+    sentiment: 1.0
+  # Experience / clinical expertise
+  - pattern: "(?i)\\b(experienced|anubhavi|knowledgeable|skilled|mahir|expert)\\b"
+    tag: "experienced"
+    sentiment: 1.0
+  # Thoroughness / attentiveness
+  - pattern: "(?i)\\b(thorough|dhyan\\s+se|detailed|ache\\s+se\\s+samjhaya|careful\\s+examination)\\b"
+    tag: "thorough"
+    sentiment: 1.0
+  # High recommendation
+  - pattern: "(?i)\\b(highly\\s+recommend|vishwasaniya|bahut\\s+helpful|excellent|5\\s*star)\\b"
+    tag: "highly_recommended"
+    sentiment: 1.0
+
+  # Negative tags
+  - pattern: "(?i)\\b(der\\s+se\\s+aaye|late\\s+aaye|late|not\\s+on\\s+time|unpunctual|delay)\\b"
+    tag: "late"
+    sentiment: -1.0
+  # Rude / bad behaviour
+  - pattern: "(?i)\\b(rude|bad\\s+behaviour|rudely|bad\\s+attitude|batameez|gussa|arrogant)\\b"
+    tag: "rude"
+    sentiment: -1.0
+  # Rough handling
+  - pattern: "(?i)\\b(rough|painful|dard\\s+hua|careless|rash)\\b"
+    tag: "rough"
+    sentiment: -1.0
+
+# Legacy positive review tags lookup for backwards compatibility
 review_tags_positive:
   en:
     - punctual
@@ -113,6 +199,9 @@ review_tags_positive:
     - excellent
     - highly recommend
     - knowledgeable
+    - good_behavior
+    - patient_with_elderly
+    - highly_recommended
   hi:
     - samay par aaye
     - bahut achhe
@@ -122,3 +211,6 @@ review_tags_positive:
     - vishwasaniya
     - ache se samjhaya
     - bahut helpful
+    - time par aaye
+    - behaviour achha
+    - elderly ke saath patient
