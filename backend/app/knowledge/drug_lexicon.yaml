@@ -1,0 +1,157 @@
+# backend/app/knowledge/drug_lexicon.yaml
+# Common Indian generic & brand medication names and dose units.
+# Safety invariant (AGENTS.md): No drug names or dosages allowed in patient-facing responses.
+
+generics:
+  - paracetamol
+  - acetaminophen
+  - ibuprofen
+  - diclofenac
+  - aceclofenac
+  - tramadol
+  - amoxicillin
+  - ampicillin
+  - azithromycin
+  - ciprofloxacin
+  - levofloxacin
+  - ofloxacin
+  - doxycycline
+  - cefixime
+  - cephalexin
+  - metronidazole
+  - cetirizine
+  - levocetirizine
+  - loratadine
+  - fexofenadine
+  - chlorpheniramine
+  - pheniramine
+  - montelukast
+  - pantoprazole
+  - omeprazole
+  - rabeprazole
+  - esomeprazole
+  - ranitidine
+  - famotidine
+  - antacid
+  - ondansetron
+  - domperidone
+  - metoclopramide
+  - loperamide
+  - metformin
+  - glimepiride
+  - insulin
+  - amlodipine
+  - atenolol
+  - telmisartan
+  - losartan
+  - enalapril
+  - atorvastatin
+  - rosuvastatin
+  - aspirin
+  - clopidogrel
+  - alprazolam
+  - clonazepam
+  - diazepam
+  - salbutamol
+  - budesonide
+  - prednisolone
+  - dexamethasone
+  - betamethasone
+
+brands:
+  - crocin
+  - dolo
+  - dolo 650
+  - dolo-650
+  - calpol
+  - combiflam
+  - meftal
+  - meftal-spas
+  - meftal spas
+  - disprin
+  - saridon
+  - anacin
+  - avil
+  - benadryl
+  - corex
+  - ascoril
+  - alex
+  - allegra
+  - cetcip
+  - zyrtec
+  - pan-d
+  - pan d
+  - omez
+  - omez-d
+  - zinetac
+  - digene
+  - gelusil
+  - mucaine
+  - electral
+  - ors
+  - augmentin
+  - mox
+  - novamox
+  - taxim
+  - taxim-o
+  - azithral
+  - azee
+  - ciplox
+  - norflox
+  - supradyn
+  - becosules
+  - neurobion
+  - limcee
+  - revital
+  - volini
+  - moov
+  - iodex
+  - betadine
+  - soframycin
+  - otrivin
+  - nasivion
+  - dulcolax
+  - cremaffin
+  - asthalin
+  - duolin
+  - foracort
+
+dosage_forms:
+  - tablet
+  - tablets
+  - tab
+  - tabs
+  - goli
+  - goliyan
+  - capsule
+  - capsules
+  - cap
+  - caps
+  - syrup
+  - suspension
+  - drop
+  - drops
+  - injection
+  - inj
+  - ampoule
+  - vial
+  - inhaler
+  - puff
+  - puffs
+  - sachet
+  - ointment
+  - cream
+
+units:
+  - mg
+  - mcg
+  - g
+  - gm
+  - ml
+  - iu
+
+dose_regex:
+  - '(?i)\b\d+(\.\d+)?\s*(mg|mcg|g|gm|ml|iu)\b'
+  - '(?i)\b\d+\s*(tablet|tablets|tabs?|goli|goliyan|capsule|capsules|drops?|pills?|teaspoons?|tbsp|tsp|puffs?)\b'
+  - '(?i)\b(subah|shaam|dophar|raat|roz)\s+(ko\s+)?\d+\s*(goli|tablet|capsule)\b'
+  - '(?i)\b\d+\s*(times\s*a\s*day|times\s*daily|bar\s*roz|baar\s*din)\b'

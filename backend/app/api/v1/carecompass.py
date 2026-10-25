@@ -30,7 +30,8 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from app.agents.state import ConversationState, OrchestratorState
-from app.agents.stubs import SafetyGateStub, IntentAgentStub, IntakeAgentStub, TriageAgentStub, VerifierStub
+from app.agents.stubs import SafetyGateStub, IntentAgentStub, IntakeAgentStub, TriageAgentStub
+from app.agents.verifier import Verifier
 from app.agents.state import SafetyLevel
 from app.domain.contract import ContractCareType, ContractUrgency
 
@@ -160,7 +161,7 @@ async def predict_care(request: CareCompassRequest) -> CareCompassResponse:
     )
 
     # 5. Verifier output guard — strip diagnoses / drug names / probabilities
-    verified = VerifierStub.check(triage_res.reasoning, state)
+    verified = Verifier.check(triage_res.reasoning, state)
     safe_reasoning = verified.sanitized_reply or triage_res.reasoning
 
     return CareCompassResponse(

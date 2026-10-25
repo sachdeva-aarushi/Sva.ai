@@ -35,9 +35,9 @@ from app.agents.stubs import (
     SafetyGateStub,
     IntakeAgentStub,
     TriageAgentStub,
-    VerifierStub,
 )
 from app.agents.intent import IntentAgent
+from app.agents.verifier import Verifier
 from app.services.emergency_service import EmergencyService
 
 logger = logging.getLogger(__name__)
@@ -379,7 +379,7 @@ class Orchestrator:
             if intake_res.question_id:
                 state.questions_asked.append(intake_res.question_id)
 
-            verified = VerifierStub.check(intake_res.next_question, state)
+            verified = Verifier.check(intake_res.next_question, state)
             q_text = verified.sanitized_reply or intake_res.next_question
 
             return state, ChatResponse(
@@ -435,7 +435,7 @@ class Orchestrator:
             ]
 
         raw_reply = " ".join(parts)
-        verified = VerifierStub.check(raw_reply, state)
+        verified = Verifier.check(raw_reply, state)
         final_reply = verified.sanitized_reply or raw_reply
 
         quick_replies = (

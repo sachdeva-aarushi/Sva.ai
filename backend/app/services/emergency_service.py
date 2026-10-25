@@ -68,7 +68,12 @@ class EmergencyService:
     def _render_template(self, template_name: str, **kwargs) -> str:
         try:
             tmpl = jinja_env.get_template(template_name)
-            return tmpl.render(**kwargs).strip()
+            rendered = tmpl.render(**kwargs).strip()
+            from app.agents.verifier import Verifier
+            v_check = Verifier.check_outbound_text(rendered)
+            if not v_check.passed:
+                logger.error("Rendered template %s failed Verifier check reasons=%s", template_name, v_check.reasons)
+            return rendered
         except Exception as e:
             logger.error("Template rendering error for %s: %s", template_name, e)
             # Safe deterministic fallback
