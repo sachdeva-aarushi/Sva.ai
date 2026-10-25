@@ -40,6 +40,11 @@ class Settings(BaseSettings):
     CAREGIVER_WHATSAPP_TO: str = ""
     TINYFISH_API_KEY: str = ""
 
+    # LLM Configuration
+    GROQ_API_KEY: str = ""
+    GEMINI_API_KEY: str = ""
+    LLM_TIMEOUT_SECONDS: float = 4.0
+
     # Feature flags
     ALLOW_DEV_RESPONSE_SIMULATION: bool = True
 

@@ -33,11 +33,11 @@ from app.agents.state import (
 )
 from app.agents.stubs import (
     SafetyGateStub,
-    IntentAgentStub,
     IntakeAgentStub,
     TriageAgentStub,
     VerifierStub,
 )
+from app.agents.intent import IntentAgent
 from app.services.emergency_service import EmergencyService
 
 logger = logging.getLogger(__name__)
@@ -58,6 +58,7 @@ class Orchestrator:
       matching_service   — optional async matching service
       supabase_client    — optional Supabase client for state persistence
       turn_timeout_seconds — cap on total turn duration excluding SafetyGate
+      intent_agent       — optional IntentAgent (defaults to IntentAgent())
     """
 
     def __init__(
@@ -66,11 +67,13 @@ class Orchestrator:
         matching_service=None,
         supabase_client=None,
         turn_timeout_seconds: float = TURN_TIMEOUT_SECONDS,
+        intent_agent: Optional[IntentAgent] = None,
     ):
         self.emergency_service = emergency_service
         self.matching_service = matching_service
         self.supabase = supabase_client
         self.turn_timeout_seconds = turn_timeout_seconds
+        self.intent_agent = intent_agent or IntentAgent()
 
         # In-memory fallback store (used when Supabase is unavailable)
         self._conversations: Dict[str, ConversationState] = {}
@@ -340,7 +343,7 @@ class Orchestrator:
         is_hi = state.language == "hi"
 
         # ── 1. Intent classification ─────────────────────────────────────────
-        intent_verdict = IntentAgentStub.classify(user_input, state)
+        intent_verdict = await self.intent_agent.evaluate(user_input, state)
 
         if not intent_verdict.in_scope:
             state.fsm_state = OrchestratorState.REDIRECT

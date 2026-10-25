@@ -17,6 +17,7 @@ from app.agents.stubs import (
     TriageAgentStub,
     VerifierStub,
 )
+from app.agents.intent import IntentAgent
 
 __all__ = [
     "OrchestratorState",
@@ -34,4 +35,5 @@ __all__ = [
     "IntakeAgentStub",
     "TriageAgentStub",
     "VerifierStub",
+    "IntentAgent",
 ]
