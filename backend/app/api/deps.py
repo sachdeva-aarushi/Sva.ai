@@ -95,15 +95,20 @@ class Container:
             messaging_provider=self.messaging_provider,
             caregiver_repo=self.caregiver_repo,
         )
+        use_fake_providers = os.getenv("DEMO_FAKE_PROVIDERS", "false").lower() in ("true", "1", "yes")
+
         # Emergency Providers
-        if os.getenv("TWILIO_ACCOUNT_SID") and self.backend == "supabase":
+        if os.getenv("TWILIO_ACCOUNT_SID") and self.backend == "supabase" and not use_fake_providers:
             from app.integrations.telephony.twilio_provider import TwilioTelephony
             self.telephony_provider = TwilioTelephony()
         else:
             from app.integrations.telephony.fake_provider import FakeTelephonyProvider
             self.telephony_provider = FakeTelephonyProvider()
 
-        if os.getenv("GREEN_API_INSTANCE_ID"):
+        if use_fake_providers:
+            from app.integrations.messaging.fake_provider import FakeMessagingProvider
+            self.emergency_messaging_provider = FakeMessagingProvider()
+        elif os.getenv("GREEN_API_INSTANCE_ID") or os.getenv("GREEN_API_INSTANCE"):
             from app.integrations.messaging.greenapi_provider import GreenApiMessaging
             self.emergency_messaging_provider = GreenApiMessaging()
         elif os.getenv("TWILIO_ACCOUNT_SID") and self.backend == "supabase":
