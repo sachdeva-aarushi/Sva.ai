@@ -24,7 +24,6 @@ import asyncio
 import pytest
 import yaml
 from pathlib import Path
-from unittest.mock import AsyncMock, MagicMock
 from httpx import AsyncClient, ASGITransport
 
 from app.main import app
@@ -327,7 +326,7 @@ async def test_booking_activates_on_explicit_request(orchestrator):
     """
     conv_id = "book_explicit_test"
     # Step 1: Report symptom with booking intent (intake still fires first)
-    r1 = await orchestrator.handle_turn(
+    _ = await orchestrator.handle_turn(
         user_input="Connect me to a nurse for home visit, I have fever",
         conversation_id=conv_id, user_id="u11", language="en",
     )

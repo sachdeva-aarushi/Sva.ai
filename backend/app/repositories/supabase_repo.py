@@ -77,6 +77,9 @@ class SupabaseTriageAssessmentRepository(BaseSupabaseRepository, ITriageAssessme
             return TriageAssessment.model_validate(res.data[0])
         return assessment
 
+    async def create(self, assessment: TriageAssessment) -> TriageAssessment:
+        return await self.save(assessment)
+
     async def get_by_case_id(self, case_id: str) -> Optional[TriageAssessment]:
         res = self.client.table(self.table_name).select("*").eq("case_id", case_id).execute()
         if res.data and len(res.data) > 0:
@@ -94,6 +97,12 @@ class SupabaseCaregiverRepository(BaseSupabaseRepository, ICaregiverRepository):
             return CaregiverProfile.model_validate(res.data[0])
         return profile
 
+    async def create(self, profile: CaregiverProfile) -> CaregiverProfile:
+        return await self.save(profile)
+
+    async def update(self, profile: CaregiverProfile) -> CaregiverProfile:
+        return await self.save(profile)
+
     async def get_by_id(self, caregiver_id: str) -> Optional[CaregiverProfile]:
         res = self.client.table(self.table_name).select("*").eq("id", caregiver_id).execute()
         if res.data and len(res.data) > 0:
@@ -106,6 +115,10 @@ class SupabaseCaregiverRepository(BaseSupabaseRepository, ICaregiverRepository):
 
     async def list_all(self) -> List[CaregiverProfile]:
         res = self.client.table(self.table_name).select("*").execute()
+        return [CaregiverProfile.model_validate(row) for row in (res.data or [])]
+
+    async def list_verified(self) -> List[CaregiverProfile]:
+        res = self.client.table(self.table_name).select("*").in_("verification_status", ["VERIFIED", "verified"]).execute()
         return [CaregiverProfile.model_validate(row) for row in (res.data or [])]
 
 

@@ -1,49 +1,47 @@
+"""
+backend/app/api/v1/endpoints/bookings.py
+
+Booking endpoints:
+  GET    /bookings           — list confirmed bookings
+  GET    /bookings/{id}      — get a booking by ID
+  POST   /bookings/{id}/cancel
+  POST   /bookings/connect   — connect patient to caregiver (B5)
+
+POST /bookings/connect safety invariants (AGENTS.md):
+  - consent must be explicit (consent=True) → 400 if missing
+  - triage must exist → 400 if not found
+  - is_emergency=True OR urgency==immediate OR care_category==emergency → 409
+  - matching only on verified caregivers (hard gate in engine)
+  - INSTANT mode: atomic slot claim; REQUEST mode: campaign engine
+  - NO_MATCH: honest response with GP-teleconsult fallback
+  - reason strings built from ScoreBreakdown template (no LLM)
+"""
+from __future__ import annotations
+
+import uuid
+import logging
+from typing import List
+
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
-from typing import List
 
 from app.schemas.booking import BookingResponse, BookingCancelRequest
 from app.services.booking_service import BookingService
 from app.api.deps import get_booking_service, get_container
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/bookings", tags=["Confirmed Bookings"])
 
+# ──────────────────────────── Schemas ────────────────────────────────────────
 
-@router.get("", response_model=List[BookingResponse])
-async def list_bookings(
-    limit: int = 50,
-    booking_service: BookingService = Depends(get_booking_service),
-):
-    """
-    List all confirmed bookings.
-    """
-    bookings = await booking_service.list_bookings(limit=limit)
-    return [
-        BookingResponse(
-            id=b.id,
-            case_id=b.case_id,
-            campaign_id=b.campaign_id,
-            caregiver_id=b.caregiver_id,
-            caregiver_name=b.caregiver_name,
-            status=b.status,
-            scheduled_time=b.scheduled_time,
-            service_location=b.service_location,
-            created_at=b.created_at,
-            notes=b.notes,
-        )
-        for b in bookings
-    ]
+class ConnectBookingRequest(BaseModel):
+    session_id: str
+    consent: bool
 
 
-@router.get("/{booking_id}", response_model=BookingResponse)
-async def get_booking(
-    booking_id: str,
-    booking_service: BookingService = Depends(get_booking_service),
-):
-    """
-    Retrieve booking details by booking ID.
-    """
-    b = await booking_service.get_booking(booking_id)
+# ──────────────────────────── Helpers ────────────────────────────────────────
+
+def _booking_to_response(b) -> BookingResponse:
     return BookingResponse(
         id=b.id,
         case_id=b.case_id,
@@ -56,6 +54,41 @@ async def get_booking(
         created_at=b.created_at,
         notes=b.notes,
     )
+
+
+def _is_emergency_triage(triage) -> bool:
+    """Return True when triage indicates emergency — checks all 3 signals."""
+    if getattr(triage, "is_emergency", False):
+        return True
+    urgency = getattr(triage, "urgency", None)
+    urgency_val = urgency.value if hasattr(urgency, "value") else str(urgency)
+    if urgency_val == "immediate":
+        return True
+    care_cat = getattr(triage, "care_category", None)
+    cat_val = care_cat.value if hasattr(care_cat, "value") else str(care_cat)
+    return cat_val in ("emergency", "emergency_referral")
+
+
+# ──────────────────────────── Endpoints ──────────────────────────────────────
+
+@router.get("", response_model=List[BookingResponse])
+async def list_bookings(
+    limit: int = 50,
+    booking_service: BookingService = Depends(get_booking_service),
+):
+    """List all confirmed bookings."""
+    bookings = await booking_service.list_bookings(limit=limit)
+    return [_booking_to_response(b) for b in bookings]
+
+
+@router.get("/{booking_id}", response_model=BookingResponse)
+async def get_booking(
+    booking_id: str,
+    booking_service: BookingService = Depends(get_booking_service),
+):
+    """Retrieve booking details by booking ID."""
+    b = await booking_service.get_booking(booking_id)
+    return _booking_to_response(b)
 
 
 @router.post("/{booking_id}/cancel", response_model=BookingResponse)
@@ -64,150 +97,175 @@ async def cancel_booking(
     request: BookingCancelRequest,
     booking_service: BookingService = Depends(get_booking_service),
 ):
-    """
-    Cancel a confirmed booking.
-    """
+    """Cancel a confirmed booking."""
     b = await booking_service.cancel_booking(booking_id, reason=request.reason or "")
-    return BookingResponse(
-        id=b.id,
-        case_id=b.case_id,
-        campaign_id=b.campaign_id,
-        caregiver_id=b.caregiver_id,
-        caregiver_name=b.caregiver_name,
-        status=b.status,
-        scheduled_time=b.scheduled_time,
-        service_location=b.service_location,
-        created_at=b.created_at,
-        notes=b.notes,
-    )
+    return _booking_to_response(b)
 
 
-class ConnectBookingRequest(BaseModel):
-    session_id: str
-    consent: bool
-
-
-@router.post("/connect")
+@router.post("/connect", summary="Connect patient to caregiver")
 async def connect_booking(
     req: ConnectBookingRequest,
     container=Depends(get_container),
 ):
     """
-    Connects patient to caregiver per AGENTS.md Invariants:
-    1. Consent must be explicit (consent=True).
-    2. Triage must exist.
-    3. Emergency cases are strictly blocked (409 Conflict).
-    4. INSTANT mode for atomic slot claim, or REQUEST mode for campaign invites.
-    5. Honest NO_MATCH with GP-teleconsult fallback.
+    Connects a patient to a verified caregiver.
+
+    Guards (in order):
+      1. Explicit consent required.
+      2. Triage assessment must exist for this session.
+      3. Emergency/immediate urgency → 409 Conflict.
+      4. Verified caregivers ranked by 6-signal engine.
+      5. NO_MATCH → honest response with GP-teleconsult fallback.
+      6. INSTANT mode (slots available) vs REQUEST mode (campaign).
     """
+    # ── 1. Consent guard ─────────────────────────────────────────────────────
     if not req.consent:
         raise HTTPException(
             status_code=400,
-            detail="Explicit patient consent is required to connect to a caregiver."
+            detail="Explicit patient consent (consent=true) is required before connecting to a caregiver.",
         )
 
-    # 1. Fetch case and triage
+    # ── 2. Fetch case + triage ────────────────────────────────────────────────
     case = await container.case_repo.get_by_id(req.session_id)
     triage = await container.triage_repo.get_by_case_id(req.session_id)
 
     if not triage and case:
-        # Check if triage can be evaluated on the fly
-        triage = await container.triage_service.assess_case(req.session_id)
+        # Attempt on-the-fly triage (non-emergency cases only)
+        try:
+            triage = await container.triage_service.assess_case(req.session_id)
+        except Exception as exc:
+            logger.warning("On-the-fly triage failed for session %s: %s", req.session_id, exc)
 
     if not triage:
         raise HTTPException(
             status_code=400,
-            detail=f"No triage assessment found for session '{req.session_id}'."
+            detail=f"No triage assessment found for session '{req.session_id}'. "
+                   "Please complete the intake conversation first.",
         )
 
-    # 2. EMERGENCY GATE: Refuse emergency cases (409 Conflict)
-    is_emergency = (
-        triage.is_emergency
-        or triage.urgency.value == "immediate"
-        or triage.care_category.value == "emergency"
-    )
-    if is_emergency:
+    # ── 3. Emergency gate (409 Conflict) ─────────────────────────────────────
+    if _is_emergency_triage(triage):
         raise HTTPException(
             status_code=409,
-            detail="Emergency case cannot be booked with home caregivers. Immediate 112/108 escalation required."
+            detail=(
+                "This case is flagged as an emergency and cannot be booked with a home caregiver. "
+                "Please call 112 (national emergency) or 108 (ambulance) immediately."
+            ),
         )
 
-    # 3. Rank available caregivers
+    # ── 4. Rank verified caregivers ───────────────────────────────────────────
     target_category = triage.care_category
+    urgency_val = triage.urgency.value if hasattr(triage.urgency, "value") else str(triage.urgency)
+    require_slot = urgency_val == "same_day"   # same_day → must have confirmed slot
+
     verified_caregivers = await container.caregiver_repo.list_verified()
 
-    matching_engine = container.matching_service.matching_engine
-    ranked = matching_engine.rank_candidates(
+    engine = getattr(container.matching_service, "matching_engine", None)
+    if engine is None:
+        from app.algorithms.matching_engine import CaregiverMatchingEngine
+        engine = CaregiverMatchingEngine()
+    ranked = engine.rank_candidates(
         caregivers=verified_caregivers,
         target_category=target_category,
         patient_case=case,
+        require_slot=require_slot,
     )
     eligible = [c for c in ranked if c.eligible]
 
+    logger.info(
+        "connect_booking session=%s category=%s urgency=%s verified=%d eligible=%d",
+        req.session_id, target_category, urgency_val, len(verified_caregivers), len(eligible),
+    )
+
+    # ── 5. NO_MATCH fallback ──────────────────────────────────────────────────
     if not eligible:
-        # Honest NO_MATCH with GP-teleconsult fallback
         return {
             "status": "NO_MATCH",
             "session_id": req.session_id,
-            "message": "No in-person caregiver currently available in your area.",
+            "message": (
+                "No verified in-person caregiver is currently available in your area "
+                f"for {target_category.value}."
+            ),
             "fallback": {
                 "care_category": "gp_teleconsult",
-                "recommended_action": "Schedule immediate GP teleconsultation",
+                "recommended_action": (
+                    "We recommend scheduling an immediate GP teleconsultation. "
+                    "A doctor can assess remotely and refer you to in-person care."
+                ),
+                "helpline": "1800-599-0019 (KIRAN, free 24x7)",
             },
         }
 
-    top_candidate = eligible[0]
-    cg = top_candidate.caregiver
+    top = eligible[0]
+    cg = top.caregiver
 
-    # 4. INSTANT MODE vs REQUEST MODE
-    # If caregiver has specific confirmed slots -> INSTANT claim
-    has_slots = bool(cg.available_slots)
-    if has_slots:
-        import uuid
+    # ── 6. INSTANT mode (caregiver has confirmed slots) ───────────────────────
+    if cg.available_slots:
         booking_id = f"bk_{uuid.uuid4().hex[:10]}"
         slot = cg.available_slots[0]
+
         from app.domain.models import Booking
         from app.domain.enums import BookingStatus
 
         booking = Booking(
             id=booking_id,
             case_id=req.session_id,
-            campaign_id=f"instant_{req.session_id}",
+            campaign_id=f"instant_{req.session_id[:8]}",
             caregiver_id=cg.id,
             caregiver_name=cg.name,
             status=BookingStatus.CONFIRMED,
             scheduled_time=slot,
-            service_location=case.location_address or case.city,
-            notes=top_candidate.match_explanation,
+            service_location=getattr(case, "location_address", None) or getattr(case, "city", ""),
+            notes=top.match_explanation,
         )
-        saved_booking = await container.booking_repo.create(booking)
+        saved = await container.booking_repo.create(booking)
+        logger.info("INSTANT booking created %s → caregiver %s", saved.id, cg.id)
 
         return {
             "status": "CONFIRMED",
             "mode": "INSTANT",
-            "booking_id": saved_booking.id,
+            "booking_id": saved.id,
+            "session_id": req.session_id,
             "caregiver": {
                 "id": cg.id,
                 "name": cg.name,
                 "rating": cg.rating,
                 "slot": slot,
+                "distance_km": round(top.distance_km, 1) if top.distance_km >= 0 else None,
             },
-            "reason": top_candidate.match_explanation,
+            "reason": top.match_explanation,
+            "score_breakdown": {
+                "skill": top.score_breakdown.skill_match,
+                "distance": top.score_breakdown.distance_score,
+                "availability": top.score_breakdown.availability_score,
+                "language": top.score_breakdown.language_match,
+                "rating": top.score_breakdown.rating_score,
+                "response_rate": top.score_breakdown.response_rate,
+                "overall": top.overall_score,
+            },
         }
 
-    # REQUEST MODE: Start campaign invites
+    # ── 7. REQUEST mode (campaign invites) ────────────────────────────────────
     campaign = await container.campaign_service.start_campaign(
         case_id=req.session_id,
         target_category=target_category,
     )
+    logger.info("REQUEST campaign created %s for session %s", campaign.id, req.session_id)
+
     return {
         "status": "REQUESTED",
         "mode": "REQUEST",
         "campaign_id": campaign.id,
-        "message": "Outreach campaign dispatched to verified caregivers. First acceptance wins.",
+        "session_id": req.session_id,
+        "message": (
+            "Outreach campaign dispatched to verified caregivers. "
+            "First acceptance wins; others are automatically withdrawn."
+        ),
         "top_candidate": {
             "id": cg.id,
             "name": cg.name,
-            "reason": top_candidate.match_explanation,
+            "rating": cg.rating,
+            "reason": top.match_explanation,
+            "distance_km": round(top.distance_km, 1) if top.distance_km >= 0 else None,
         },
     }

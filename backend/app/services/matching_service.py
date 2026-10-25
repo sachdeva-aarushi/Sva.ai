@@ -18,6 +18,7 @@ class MatchingService:
         self.case_repo = case_repo
         self.triage_service = triage_service
         self.caregiver_repo = caregiver_repo
+        self.matching_engine = CaregiverMatchingEngine()
 
     async def get_recommendations(
         self,

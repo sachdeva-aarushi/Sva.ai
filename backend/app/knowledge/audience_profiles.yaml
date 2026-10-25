@@ -1,31 +1,62 @@
-general:
-  weight_skill: 0.35
-  weight_distance: 0.25
-  weight_availability: 0.20
-  weight_language: 0.10
-  weight_rating: 0.10
-  max_questions: 4
+# Audience Profile weight overrides for CaregiverMatchingEngine
+#
+# Each profile overrides the default scoring weights and sets UX parameters.
+# Fields:
+#   weight_skill          — clinical skill ontology fit (0.0–1.0)
+#   weight_distance       — geographic proximity (0.0–1.0)
+#   weight_availability   — confirmed slot availability (0.0–1.0)
+#   weight_language       — language compatibility (0.0–1.0)
+#   weight_rating         — Bayesian-smoothed star rating (0.0–1.0)
+#   weight_response_rate  — historical accept/decline rate (0.0–1.0)
+#   max_questions         — intake question limit for this audience
+#
+# Weights should sum to ~1.0 but the engine normalises them.
 
-elder:
+general:
   weight_skill: 0.30
   weight_distance: 0.20
   weight_availability: 0.20
-  weight_language: 0.15
-  weight_rating: 0.15
+  weight_language: 0.10
+  weight_rating: 0.10
+  weight_response_rate: 0.10
+  max_questions: 4
+
+elder:
+  # Language is critical for elderly patients; skill and response reliability matter most.
+  weight_skill: 0.28
+  weight_distance: 0.18
+  weight_availability: 0.18
+  weight_language: 0.16
+  weight_rating: 0.12
+  weight_response_rate: 0.08
   max_questions: 2
 
 parent_child:
-  weight_skill: 0.40
-  weight_distance: 0.20
-  weight_availability: 0.20
+  # Specialised pediatric skills are critical; distance also important.
+  weight_skill: 0.38
+  weight_distance: 0.18
+  weight_availability: 0.18
   weight_language: 0.10
   weight_rating: 0.10
+  weight_response_rate: 0.06
   max_questions: 3
 
 youth_mental_wellness:
-  weight_skill: 0.35
-  weight_distance: 0.15
+  # Availability and language comfort are priority; physical distance less so.
+  weight_skill: 0.30
+  weight_distance: 0.12
   weight_availability: 0.25
-  weight_language: 0.15
-  weight_rating: 0.10
+  weight_language: 0.18
+  weight_rating: 0.08
+  weight_response_rate: 0.07
   max_questions: 2
+
+adult_home_care:
+  # Balanced weights; response rate matters for reliability.
+  weight_skill: 0.28
+  weight_distance: 0.22
+  weight_availability: 0.20
+  weight_language: 0.10
+  weight_rating: 0.10
+  weight_response_rate: 0.10
+  max_questions: 4

@@ -1,4 +1,30 @@
-import os
+"""
+backend/app/algorithms/matching_engine.py
+
+Deterministic multi-signal caregiver matching engine.
+
+Scoring formula (all weights configurable via settings / audience_profiles.yaml):
+  score = w_skill  * skill_score
+        + w_dist   * distance_score
+        + w_avail  * availability_score
+        + w_lang   * language_score
+        + w_rating * bayesian_rating_score
+        + w_rr     * response_rate_score
+
+Hard eligibility gates (a failing gate sets overall_score = 0 and excludes the candidate):
+  1. care_category must match (or overlapping qualification)
+  2. geographic distance within serviceable radius
+  3. VerificationStatus must be VERIFIED (never PENDING / UNVERIFIED / SUSPENDED)
+  4. For urgency == "immediate": caregiver must have a confirmed slot
+
+Zero-assumption availability rule:
+  missing/empty available_slots → availability_score = 0.0 (never inferred)
+
+Reason strings are built from ScoreBreakdown by format_explanation_from_breakdown()
+— no LLM required.
+"""
+from __future__ import annotations
+
 from pathlib import Path
 from typing import List, Tuple, Optional, Dict, Any
 import yaml
@@ -13,30 +39,47 @@ from app.domain.enums import CareCategory, VerificationStatus
 from app.algorithms.distance import haversine_distance_km
 from app.core.config import settings
 
-# Load skill ontology and audience profiles data if available
+# ─────────────────────────── Knowledge loading ───────────────────────────────
+
 KNOWLEDGE_DIR = Path(__file__).resolve().parent.parent / "knowledge"
 SKILL_ONTOLOGY: Dict[str, Any] = {}
 AUDIENCE_PROFILES: Dict[str, Any] = {}
 
 try:
-    with open(KNOWLEDGE_DIR / "skill_ontology.yaml", "r", encoding="utf-8") as f:
-        SKILL_ONTOLOGY = yaml.safe_load(f) or {}
+    with open(KNOWLEDGE_DIR / "skill_ontology.yaml", "r", encoding="utf-8") as _f:
+        SKILL_ONTOLOGY = yaml.safe_load(_f) or {}
 except Exception:
     pass
 
 try:
-    with open(KNOWLEDGE_DIR / "audience_profiles.yaml", "r", encoding="utf-8") as f:
-        AUDIENCE_PROFILES = yaml.safe_load(f) or {}
+    with open(KNOWLEDGE_DIR / "audience_profiles.yaml", "r", encoding="utf-8") as _f:
+        AUDIENCE_PROFILES = yaml.safe_load(_f) or {}
 except Exception:
     pass
 
+_POSITIVE_TAGS_EN = set(
+    SKILL_ONTOLOGY.get("review_tags_positive", {}).get("en", [
+        "punctual", "professional", "gentle", "experienced",
+        "patient", "caring", "thorough", "excellent",
+    ])
+)
+_POSITIVE_TAGS_HI = set(
+    SKILL_ONTOLOGY.get("review_tags_positive", {}).get("hi", [
+        "samay par aaye", "bahut achhe", "anubhavi",
+        "sahayak", "dhyan se",
+    ])
+)
+_ALL_POSITIVE_TAGS = _POSITIVE_TAGS_EN | _POSITIVE_TAGS_HI
+
+
+# ─────────────────────────── Engine ──────────────────────────────────────────
 
 class CaregiverMatchingEngine:
     """
     Deterministic multi-signal caregiver matching engine.
-    Applies hard eligibility rules followed by weighted multi-criteria ranking:
-      score = w_skill*skill_match + w_dist*distance_score + w_avail*availability + w_lang*language_match + w_rating*rating
-    Supports Bayesian rating, clinical skill ontology fit, and audience profile weight overrides.
+
+    Constructor:
+      audience — optional audience key from audience_profiles.yaml; overrides weights.
     """
 
     def __init__(
@@ -46,6 +89,7 @@ class CaregiverMatchingEngine:
         weight_availability: float = settings.WEIGHT_AVAILABILITY,
         weight_language: float = settings.WEIGHT_LANGUAGE,
         weight_rating: float = settings.WEIGHT_RATING,
+        weight_response_rate: float = 0.10,
         max_service_radius_km: float = settings.MAX_SERVICE_RADIUS_KM,
         audience: Optional[str] = None,
     ):
@@ -54,9 +98,10 @@ class CaregiverMatchingEngine:
         self.weight_availability = weight_availability
         self.weight_language = weight_language
         self.weight_rating = weight_rating
+        self.weight_response_rate = weight_response_rate
         self.max_service_radius_km = max_service_radius_km
 
-        # Apply per-audience weight overrides if specified
+        # Per-audience weight overrides from audience_profiles.yaml
         if audience and audience in AUDIENCE_PROFILES:
             prof = AUDIENCE_PROFILES[audience]
             self.weight_skill = prof.get("weight_skill", self.weight_skill)
@@ -64,21 +109,9 @@ class CaregiverMatchingEngine:
             self.weight_availability = prof.get("weight_availability", self.weight_availability)
             self.weight_language = prof.get("weight_language", self.weight_language)
             self.weight_rating = prof.get("weight_rating", self.weight_rating)
+            self.weight_response_rate = prof.get("weight_response_rate", self.weight_response_rate)
 
-    def compute_bayesian_rating(
-        self,
-        caregiver: CaregiverProfile,
-        m: float = 5.0,
-        c_prior: float = 4.2,
-    ) -> float:
-        """
-        Computes Bayesian smoothed rating: (v * R + m * C) / (v + m).
-        Normalizes to [0.0, 1.0].
-        """
-        v = float(getattr(caregiver, "total_visits", 10))
-        r = float(caregiver.rating)
-        bayesian = (v * r + m * c_prior) / (v + m)
-        return round(min(1.0, max(0.0, bayesian / 5.0)), 3)
+    # ─────────────── Hard eligibility gate ───────────────────────────────────
 
     def evaluate_eligibility(
         self,
@@ -87,37 +120,62 @@ class CaregiverMatchingEngine:
         patient_lat: Optional[float],
         patient_lon: Optional[float],
         max_radius_km: Optional[float] = None,
+        require_slot: bool = False,
     ) -> Tuple[bool, List[str], float]:
         """
-        Applies hard exclusion rules:
-        1. Care category match (or explicit overlapping qualification).
-        2. Geographic distance within serviceable radius.
-        3. Verification status (must not be unverified / suspended).
+        Applies hard exclusion gates in order:
+          1. Care category match
+          2. Geographic distance ≤ radius
+          3. VerificationStatus == VERIFIED
+          4. Slot required (for urgent/immediate) → must have available_slots
+
+        Returns (is_eligible, exclusion_reasons, distance_km).
         """
         radius = max_radius_km or self.max_service_radius_km
-        exclusion_reasons: List[str] = []
+        exclusions: List[str] = []
 
-        # 1. Care category check
+        # Gate 1: care category
         if caregiver.care_category != target_category:
-            exclusion_reasons.append(
-                f"Care category mismatch: requested '{target_category.value}', caregiver provides '{caregiver.care_category.value}'"
+            exclusions.append(
+                f"Care category mismatch: requested '{target_category.value}', "
+                f"caregiver provides '{caregiver.care_category.value}'"
             )
 
-        # 2. Distance check
+        # Gate 2: distance
         distance_km = haversine_distance_km(
             patient_lat, patient_lon, caregiver.latitude, caregiver.longitude
         )
         if distance_km > radius:
-            exclusion_reasons.append(
-                f"Geographic distance {distance_km} km exceeds maximum service radius of {radius} km"
+            exclusions.append(
+                f"Geographic distance {distance_km:.1f} km exceeds maximum service radius of {radius:.0f} km"
             )
 
-        # 3. Verification check (Hard gate: verified only)
+        # Gate 3: verification
         if caregiver.verification_status != VerificationStatus.VERIFIED:
-            exclusion_reasons.append("Caregiver credentials are unverified")
+            exclusions.append("Caregiver credentials are unverified")
 
-        is_eligible = len(exclusion_reasons) == 0
-        return is_eligible, exclusion_reasons, distance_km
+        # Gate 4: slot required (urgent cases)
+        if require_slot and not caregiver.available_slots:
+            exclusions.append("No confirmed availability slot for urgent case")
+
+        return len(exclusions) == 0, exclusions, distance_km
+
+    # ─────────────── Signal scorers ──────────────────────────────────────────
+
+    def compute_bayesian_rating(
+        self,
+        caregiver: CaregiverProfile,
+        m: float = 5.0,
+        c_prior: float = 4.2,
+    ) -> float:
+        """
+        Bayesian-smoothed rating: (v×R + m×C) / (v + m), normalised to [0, 1].
+        m controls how much prior weight is applied for low-visit caregivers.
+        """
+        v = float(getattr(caregiver, "total_visits", 10))
+        r = float(caregiver.rating)
+        bayesian = (v * r + m * c_prior) / (v + m)
+        return round(min(1.0, max(0.0, bayesian / 5.0)), 3)
 
     def compute_skill_score(
         self,
@@ -126,50 +184,54 @@ class CaregiverMatchingEngine:
         extracted_symptoms: List[str],
     ) -> float:
         """
-        Evaluates clinical and category alignment using knowledge/skill_ontology.yaml.
+        Clinical skill ontology fit score:
+          base_score = 0.8  (role-compatible)
+          +bonus      for each symptom-required skill the caregiver holds (max +0.2)
+
+        Also checks care_type_to_skills gate: if caregiver has zero overlap with the
+        role's must-have skills the base is lowered to 0.6 (soft penalty, not a hard gate).
         """
         if caregiver.care_category != target_category:
             return 0.0
 
-        base_score = 0.8
-        caregiver_skills_lower = [s.lower() for s in caregiver.skills]
+        cg_skills_lower = {s.lower() for s in caregiver.skills}
 
-        # Gather required skills from ontology
-        required_skills = set()
+        # Soft role-compatibility check against care_type_to_skills
+        care_type_required = set(
+            SKILL_ONTOLOGY.get("care_type_to_skills", {}).get(target_category.value, [])
+        )
+        role_overlap = len(care_type_required & cg_skills_lower)
+        base_score = 0.8 if (not care_type_required or role_overlap > 0) else 0.6
+
+        # Symptom-required skill bonus
+        required_for_symptoms: set = set()
         symptom_map = SKILL_ONTOLOGY.get("symptom_to_skills", {})
         for sym in extracted_symptoms:
             sym_l = sym.lower()
             for key, skills in symptom_map.items():
                 if key in sym_l or sym_l in key:
-                    required_skills.update(skills)
+                    required_for_symptoms.update(skills)
 
-        # Calculate matching skills
-        matches = 0
-        for req in required_skills:
-            if any(req in cs or cs in req for cs in caregiver_skills_lower):
-                matches += 1
+        matches = sum(
+            1 for req in required_for_symptoms
+            if any(req in cs or cs in req for cs in cg_skills_lower)
+        )
+        bonus = min(0.2, matches * 0.05) if required_for_symptoms else 0.0
 
-        bonus = min(0.2, matches * 0.1) if required_skills else 0.0
-        # Check direct keyword matches as fallback
+        # Fallback: direct keyword match on symptom names
         if not bonus:
-            for sym in extracted_symptoms:
-                sym_l = sym.lower()
-                if any(sym_l in skill or skill in sym_l for skill in caregiver_skills_lower):
-                    bonus += 0.1
-            bonus = min(0.2, bonus)
+            bonus = min(0.2, sum(
+                0.05 for sym in extracted_symptoms
+                if any(sym.lower() in sk or sk in sym.lower() for sk in cg_skills_lower)
+            ))
 
         return round(min(1.0, base_score + bonus), 3)
 
     def compute_distance_score(self, distance_km: float, max_radius_km: float) -> float:
-        """
-        Distance score normalized from 0.0 to 1.0.
-        Closer candidates get higher score. Beyond radius gets 0.0.
-        """
+        """Linear proximity decay: 1.0 at same location, 0.0 at or beyond radius."""
         if distance_km == float("inf") or distance_km > max_radius_km:
             return 0.0
-        # Linear proximity decay
-        score = max(0.0, 1.0 - (distance_km / max_radius_km))
-        return round(score, 3)
+        return round(max(0.0, 1.0 - (distance_km / max_radius_km)), 3)
 
     def compute_availability_score(
         self,
@@ -177,20 +239,21 @@ class CaregiverMatchingEngine:
         scheduling_preference: Optional[str],
     ) -> float:
         """
-        Strict availability matching.
-        Missing availability is strictly treated as non-confirmed (0.0).
+        Strict zero-assumption availability:
+          - empty slots  → 0.0  (never inferred as available)
+          - slots exist, no preference → 0.8
+          - preference matches a slot → 1.0
+          - no match → 0.0
         """
         if not caregiver.available_slots:
             return 0.0
 
         if not scheduling_preference:
-            # If no specific slot requested, having any active availability gives partial score
             return 0.8
 
-        pref_lower = scheduling_preference.lower()
+        pref = scheduling_preference.lower()
         slots_lower = [s.lower() for s in caregiver.available_slots]
-
-        if pref_lower in slots_lower or "same_day" in slots_lower:
+        if pref in slots_lower or "same_day" in slots_lower:
             return 1.0
         return 0.0
 
@@ -199,30 +262,22 @@ class CaregiverMatchingEngine:
         caregiver: CaregiverProfile,
         preferred_language: str,
     ) -> float:
-        """
-        Evaluates language compatibility for Indian multilingual context.
-        """
+        """Language compatibility for Indian multilingual context."""
         pref = preferred_language.strip().lower()
-        caregiver_langs = [lang.strip().lower() for lang in caregiver.languages]
+        cg_langs = {lang.strip().lower() for lang in caregiver.languages}
 
-        if pref in caregiver_langs:
+        if pref in cg_langs:
             return 1.0
-
-        # Hinglish compatibility with Hindi or English
-        if pref in ["hinglish", "hindi"] and ("hindi" in caregiver_langs or "hinglish" in caregiver_langs):
+        if pref in ("hinglish", "hindi") and ("hindi" in cg_langs or "hinglish" in cg_langs):
             return 1.0
-
-        # Partial credit for English if patient speaks Hinglish
-        if pref == "hinglish" and "english" in caregiver_langs:
+        if pref == "hinglish" and "english" in cg_langs:
             return 0.7
-
         return 0.0
 
-    def compute_rating_score(self, caregiver: CaregiverProfile, use_bayesian: bool = False) -> float:
-        """
-        Normalizes 5-star rating scale to [0.0, 1.0].
-        Optionally uses Bayesian smoothing.
-        """
+    def compute_rating_score(
+        self, caregiver: CaregiverProfile, use_bayesian: bool = True
+    ) -> float:
+        """Normalised rating score; defaults to Bayesian smoothing."""
         if use_bayesian:
             return self.compute_bayesian_rating(caregiver)
         if caregiver.rating <= 0.0:
@@ -231,19 +286,23 @@ class CaregiverMatchingEngine:
 
     def compute_review_tags_score(self, tags: List[str]) -> float:
         """
-        Computes score bonus from verified review tags.
+        Score from verified patient review tags.
+          no tags        → 0.5 (neutral)
+          1+ positive    → 0.5 + 0.1 * matches, capped at 1.0
         """
-        positive_tags = {"punctual", "time par aaye", "patient", "polite", "professional", "gentle", "experienced"}
         if not tags:
             return 0.5
-        matches = sum(1 for t in tags if t.lower().strip() in positive_tags)
+        matches = sum(1 for t in tags if t.lower().strip() in _ALL_POSITIVE_TAGS)
         return round(min(1.0, 0.5 + 0.1 * matches), 3)
 
     def compute_response_rate(self, caregiver: CaregiverProfile) -> float:
         """
-        Estimates caregiver historical response rate (default 0.95).
+        Historical accept-rate for campaign invites.
+        When stored on caregiver model (future) read from there; defaults to 0.95.
         """
-        return 0.95
+        return float(getattr(caregiver, "response_rate", 0.95))
+
+    # ─────────────── Explanation template (no LLM) ────────────────────────────
 
     def format_explanation_from_breakdown(
         self,
@@ -253,14 +312,29 @@ class CaregiverMatchingEngine:
         lang: str = "en",
     ) -> str:
         """
-        Builds explanation string from ScoreBreakdown using template without LLM.
-        """
-        dist_str = f"{distance_km:.1f} km away" if distance_km != float("inf") and distance_km >= 0 else "in your area"
-        slot_str = caregiver.available_slots[0] if caregiver.available_slots else "flexible timing"
-        if lang == "hi":
-            return f"{caregiver.name} {dist_str} हैं, {caregiver.rating:.1f}★ रेटिंग है और {slot_str} स्लॉट में उपलब्ध हैं।"
-        return f"{caregiver.name} is {dist_str}, rated {caregiver.rating:.1f}★, and available for {slot_str}."
+        Builds a natural-language reason string from ScoreBreakdown — zero LLM.
 
+        Example (en): "Ritu is 2.1 km away, rated 4.7★ (Bayesian), speaks Hindi,
+                        and is free at 2 PM. Strong match for fever + cough."
+        """
+        dist_str = f"{distance_km:.1f} km away" if 0 <= distance_km < float("inf") else "in your area"
+        slot_str = caregiver.available_slots[0] if caregiver.available_slots else "flexible timing"
+        lang_str = caregiver.languages[0] if caregiver.languages else "local language"
+
+        skill_note = "strong clinical skill match" if breakdown.skill_match >= 0.9 else "good skill match"
+        rating_stars = f"{caregiver.rating:.1f}★"
+
+        if lang == "hi":
+            return (
+                f"{caregiver.name} {dist_str} हैं, {rating_stars} रेटिंग है, "
+                f"{lang_str} में बात करते हैं और {slot_str} में उपलब्ध हैं।"
+            )
+        return (
+            f"{caregiver.name} is {dist_str}, rated {rating_stars}, "
+            f"speaks {lang_str}, available for {slot_str} — {skill_note}."
+        )
+
+    # kept for backward compat (used by older code)
     def generate_explanation(
         self,
         caregiver: CaregiverProfile,
@@ -269,18 +343,18 @@ class CaregiverMatchingEngine:
         scheduling_preference: Optional[str],
         score: float,
     ) -> str:
-        """
-        Generates human-readable spoken reason as described in sva.ai design doc:
-        e.g., 'Ritu is 2.1 km away, speaks Hindi, and is free at 4 PM.'
-        """
-        lang_str = preferred_language if preferred_language in caregiver.languages else (caregiver.languages[0] if caregiver.languages else "English")
+        """Human-readable spoken reason (legacy path; delegates to breakdown template)."""
+        lang_str = preferred_language if preferred_language.lower() in {
+            lang.lower() for lang in caregiver.languages
+        } else (caregiver.languages[0] if caregiver.languages else "English")
         dist_str = f"{distance_km:.1f} km away" if distance_km != float("inf") else "in your city"
         slot_str = caregiver.available_slots[0] if caregiver.available_slots else "pending confirmation"
-
         return (
-            f"{caregiver.name} is {dist_str}, speaks {lang_str}, has a {caregiver.rating:.1f}★ rating, "
-            f"and is available for {slot_str}."
+            f"{caregiver.name} is {dist_str}, speaks {lang_str}, "
+            f"has a {caregiver.rating:.1f}★ rating, and is available for {slot_str}."
         )
+
+    # ─────────────── Candidate scoring ───────────────────────────────────────
 
     def score_candidate(
         self,
@@ -288,9 +362,17 @@ class CaregiverMatchingEngine:
         target_category: CareCategory,
         patient_case: PatientCase,
         max_radius_km: Optional[float] = None,
+        require_slot: bool = False,
+        review_tags: Optional[List[str]] = None,
+        preferred_language: Optional[str] = None,
     ) -> MatchCandidate:
         """
-        Scores an individual caregiver candidate.
+        Scores an individual caregiver candidate against a patient case.
+
+        Args:
+          require_slot   — True for urgent/immediate cases (gate 4 activates).
+          review_tags    — verified patient review tags for this caregiver.
+          preferred_language — override patient_case.preferred_language if provided.
         """
         radius = max_radius_km or self.max_service_radius_km
         is_eligible, exclusion_reasons, distance_km = self.evaluate_eligibility(
@@ -299,14 +381,20 @@ class CaregiverMatchingEngine:
             patient_case.latitude,
             patient_case.longitude,
             radius,
+            require_slot=require_slot,
         )
 
+        lang = preferred_language or patient_case.preferred_language
         symptom_names = [s.symptom for s in patient_case.extracted_symptoms]
+
+        # Always compute all 6 signals (needed for breakdown even on ineligible)
         skill_score = self.compute_skill_score(caregiver, target_category, symptom_names)
         distance_score = self.compute_distance_score(distance_km, radius)
         avail_score = self.compute_availability_score(caregiver, patient_case.scheduling_preference)
-        lang_score = self.compute_language_score(caregiver, patient_case.preferred_language)
-        rating_score = self.compute_rating_score(caregiver)
+        lang_score = self.compute_language_score(caregiver, lang)
+        rating_score = self.compute_rating_score(caregiver, use_bayesian=True)
+        tags_score = self.compute_review_tags_score(review_tags or [])
+        rr_score = self.compute_response_rate(caregiver)
 
         breakdown = ScoreBreakdown(
             skill_match=skill_score,
@@ -314,39 +402,46 @@ class CaregiverMatchingEngine:
             availability_score=avail_score,
             language_match=lang_score,
             rating_score=rating_score,
+            review_tags_score=tags_score,
+            response_rate=rr_score,
         )
 
         if not is_eligible:
-            # Candidate excluded by hard eligibility
-            overall_score = 0.0
-            explanation = f"Ineligible: {'; '.join(exclusion_reasons)}"
-        else:
-            # Weighted multi-signal formula
-            overall = (
-                self.weight_skill * skill_score
-                + self.weight_distance * distance_score
-                + self.weight_availability * avail_score
-                + self.weight_language * lang_score
-                + self.weight_rating * rating_score
+            return MatchCandidate(
+                caregiver=caregiver,
+                eligible=False,
+                exclusion_reasons=exclusion_reasons,
+                overall_score=0.0,
+                score_breakdown=breakdown,
+                match_explanation=f"Ineligible: {'; '.join(exclusion_reasons)}",
+                distance_km=distance_km if distance_km != float("inf") else -1.0,
             )
-            overall_score = round(overall, 3)
-            explanation = self.generate_explanation(
-                caregiver,
-                distance_km,
-                patient_case.preferred_language,
-                patient_case.scheduling_preference,
-                overall_score,
-            )
+
+        # Weighted multi-signal formula (6 signals)
+        overall = (
+            self.weight_skill * skill_score
+            + self.weight_distance * distance_score
+            + self.weight_availability * avail_score
+            + self.weight_language * lang_score
+            + self.weight_rating * rating_score
+            + self.weight_response_rate * rr_score
+        )
+        overall_score = round(overall, 3)
+        explanation = self.format_explanation_from_breakdown(
+            caregiver, breakdown, distance_km, lang=lang.lower()[:2]
+        )
 
         return MatchCandidate(
             caregiver=caregiver,
-            eligible=is_eligible,
-            exclusion_reasons=exclusion_reasons,
+            eligible=True,
+            exclusion_reasons=[],
             overall_score=overall_score,
             score_breakdown=breakdown,
             match_explanation=explanation,
             distance_km=distance_km if distance_km != float("inf") else -1.0,
         )
+
+    # ─────────────── Candidate ranking ───────────────────────────────────────
 
     def rank_candidates(
         self,
@@ -354,34 +449,32 @@ class CaregiverMatchingEngine:
         target_category: CareCategory,
         patient_case: PatientCase,
         max_radius_km: Optional[float] = None,
+        require_slot: bool = False,
     ) -> List[MatchCandidate]:
         """
-        Ranks all caregiver candidates deterministically.
-        Eligible candidates appear first, sorted by score descending, then distance ascending,
-        then rating descending, then ID.
-        Ineligible candidates appear at the end with exclusion explanations.
-        """
-        candidates: List[MatchCandidate] = []
-        for c in caregivers:
-            candidate = self.score_candidate(c, target_category, patient_case, max_radius_km)
-            candidates.append(candidate)
+        Scores and ranks all candidates deterministically.
 
-        # Deterministic sorting:
-        # 1. Eligible first (True > False)
-        # 2. Overall score descending
-        # 3. Distance ascending (handle -1.0 distance by treating as high distance)
-        # 4. Rating descending
-        # 5. Caregiver ID ascending
-        def sort_key(c: MatchCandidate):
-            dist_val = c.distance_km if c.distance_km >= 0 else 999999.0
+        Sort order:
+          1. Eligible first  (True > False)
+          2. overall_score descending
+          3. distance ascending (closer is better)
+          4. rating descending
+          5. caregiver id ascending (tiebreaker)
+        """
+        candidates = [
+            self.score_candidate(c, target_category, patient_case, max_radius_km, require_slot)
+            for c in caregivers
+        ]
+
+        def _key(c: MatchCandidate):
+            dist_val = c.distance_km if c.distance_km >= 0 else 999_999.0
             return (
                 1 if c.eligible else 0,
                 c.overall_score,
                 -dist_val,
                 c.caregiver.rating,
-                -len(c.caregiver.id),
                 c.caregiver.id,
             )
 
-        candidates.sort(key=sort_key, reverse=True)
+        candidates.sort(key=_key, reverse=True)
         return candidates

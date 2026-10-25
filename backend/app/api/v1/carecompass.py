@@ -22,12 +22,11 @@ Safety invariants (from AGENTS.md):
 """
 from __future__ import annotations
 
-import asyncio
 import logging
 import uuid
 from typing import Optional, List
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from app.agents.state import ConversationState, OrchestratorState

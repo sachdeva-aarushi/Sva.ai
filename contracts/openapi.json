@@ -956,6 +956,46 @@
         }
       }
     },
+    "/api/v1/bookings/connect": {
+      "post": {
+        "tags": [
+          "Confirmed Bookings"
+        ],
+        "summary": "Connect patient to caregiver",
+        "description": "Connects a patient to a verified caregiver.\n\nGuards (in order):\n  1. Explicit consent required.\n  2. Triage assessment must exist for this session.\n  3. Emergency/immediate urgency → 409 Conflict.\n  4. Verified caregivers ranked by 6-signal engine.\n  5. NO_MATCH → honest response with GP-teleconsult fallback.\n  6. INSTANT mode (slots available) vs REQUEST mode (campaign).",
+        "operationId": "connect_booking_api_v1_bookings_connect_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectBookingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/outbox": {
       "get": {
         "tags": [
@@ -988,6 +1028,538 @@
                   },
                   "title": "Response List Outbox Messages Api V1 Outbox Get"
                 }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sos/": {
+      "post": {
+        "tags": [
+          "sos"
+        ],
+        "summary": "Trigger Sos",
+        "operationId": "trigger_sos_api_v1_sos__post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SOSRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sos": {
+      "post": {
+        "tags": [
+          "sos"
+        ],
+        "summary": "Trigger Sos",
+        "operationId": "trigger_sos_api_v1_sos_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SOSRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/incidents/{incident_id}": {
+      "get": {
+        "tags": [
+          "incidents"
+        ],
+        "summary": "Get Incident",
+        "operationId": "get_incident_api_v1_incidents__incident_id__get",
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Incident Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/incidents/{incident_id}/ack": {
+      "post": {
+        "tags": [
+          "incidents"
+        ],
+        "summary": "Acknowledge Incident",
+        "operationId": "acknowledge_incident_api_v1_incidents__incident_id__ack_post",
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Incident Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AckRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/incidents/{incident_id}/resolve": {
+      "post": {
+        "tags": [
+          "incidents"
+        ],
+        "summary": "Resolve Incident",
+        "operationId": "resolve_incident_api_v1_incidents__incident_id__resolve_post",
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Incident Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/incidents/{incident_id}/false_alarm": {
+      "post": {
+        "tags": [
+          "incidents"
+        ],
+        "summary": "False Alarm Incident",
+        "operationId": "false_alarm_incident_api_v1_incidents__incident_id__false_alarm_post",
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Incident Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chat": {
+      "post": {
+        "tags": [
+          "Chat"
+        ],
+        "summary": "Send a chat message",
+        "description": "Process one conversational turn through the Orchestrator FSM.\n\nThe orchestrator is lazily created and cached on the Container so that\nin-memory conversation state is preserved across requests within the same\nprocess lifetime (Supabase persistence handles cross-process / cross-device\nresumption).",
+        "operationId": "chat_turn_api_v1_chat_post",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/carecompass": {
+      "post": {
+        "tags": [
+          "CareCompass Hackathon Adapter"
+        ],
+        "summary": "Hackathon CareCompass triage prediction",
+        "description": "Synchronous triage prediction endpoint for the hackathon evaluator.\n\nPipeline (mirrors Orchestrator FSM without persistence or booking):\n  SafetyGate → Intent → Intake → Triage → Verifier\n\nSafety invariants are preserved:\n  - EMERGENCY / CRISIS_MENTAL → returns immediately with emergency=True\n  - Off-topic / injection → returns in_scope=False with redirect message\n  - final_urgency = max(rules, triage stub) — never de-escalated",
+        "operationId": "predict_care_api_v1_carecompass_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CareCompassRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CareCompassResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/caregivers/register": {
+      "post": {
+        "tags": [
+          "caregivers"
+        ],
+        "summary": "Register Caregiver",
+        "description": "Registers a new caregiver:\n- Accepts profile JSON + optional license document.\n- Saves document metadata / uploads to storage.\n- Status initialized as 'pending' until admin verification.",
+        "operationId": "register_caregiver_api_v1_caregivers_register_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_register_caregiver_api_v1_caregivers_register_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/caregivers/{caregiver_id}/slots": {
+      "patch": {
+        "tags": [
+          "caregivers"
+        ],
+        "summary": "Update Caregiver Slots",
+        "operationId": "update_caregiver_slots_api_v1_caregivers__caregiver_id__slots_patch",
+        "parameters": [
+          {
+            "name": "caregiver_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Caregiver Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSlotsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/caregivers/": {
+      "get": {
+        "tags": [
+          "caregivers"
+        ],
+        "summary": "List Verified Caregivers",
+        "description": "Returns verified caregivers only with phone numbers masked/omitted.",
+        "operationId": "list_verified_caregivers_api_v1_caregivers__get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CaregiverPublicView"
+                  },
+                  "type": "array",
+                  "title": "Response List Verified Caregivers Api V1 Caregivers  Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/caregivers": {
+      "get": {
+        "tags": [
+          "caregivers"
+        ],
+        "summary": "List Verified Caregivers",
+        "description": "Returns verified caregivers only with phone numbers masked/omitted.",
+        "operationId": "list_verified_caregivers_api_v1_caregivers_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CaregiverPublicView"
+                  },
+                  "type": "array",
+                  "title": "Response List Verified Caregivers Api V1 Caregivers Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/caregivers/{caregiver_id}/verify": {
+      "patch": {
+        "tags": [
+          "caregivers"
+        ],
+        "summary": "Verify Caregiver",
+        "operationId": "verify_caregiver_api_v1_caregivers__caregiver_id__verify_patch",
+        "parameters": [
+          {
+            "name": "caregiver_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Caregiver Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
               }
             }
           },
@@ -1044,6 +1616,156 @@
         }
       }
     },
+    "/internal/tick": {
+      "post": {
+        "tags": [
+          "internal"
+        ],
+        "summary": "Internal Tick",
+        "description": "Cron tick endpoint called every 5 minutes (or on demand):\n1. Verifies X-Cron-Secret.\n2. Advances all open incidents in the call ladder / outbox.\n3. Handles check-ins and retries.",
+        "operationId": "internal_tick_internal_tick_post",
+        "parameters": [
+          {
+            "name": "X-Cron-Secret",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "title": "X-Cron-Secret"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/webhooks/twilio/voice/{incident_id}/{contact_id}": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Twilio Voice Webhook",
+        "operationId": "twilio_voice_webhook_webhooks_twilio_voice__incident_id___contact_id__post",
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Incident Id"
+            }
+          },
+          {
+            "name": "contact_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Contact Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/webhooks/twilio/status": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Twilio Status Webhook",
+        "description": "Receives Twilio call status events:\nqueued, initiated, ringing, in-progress, completed, busy, no-answer, failed, canceled.\nUpdates call_attempts state and advances incident if call failed or unanswered.",
+        "operationId": "twilio_status_webhook_webhooks_twilio_status_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/webhooks/whatsapp/": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Whatsapp Webhook",
+        "description": "Green-API WhatsApp webhook:\n1. Verifies GREEN_API_WEBHOOK_SECRET.\n2. Enforces idempotency on message ID.\n3. Parses YES (contact consent), OK/1 (incident acknowledgement), ACCEPT/DECLINE <match_id> (caregivers).",
+        "operationId": "whatsapp_webhook_webhooks_whatsapp__post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/webhooks/whatsapp": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Whatsapp Webhook",
+        "description": "Green-API WhatsApp webhook:\n1. Verifies GREEN_API_WEBHOOK_SECRET.\n2. Enforces idempotency on message ID.\n3. Parses YES (contact consent), OK/1 (incident acknowledgement), ACCEPT/DECLINE <match_id> (caregivers).",
+        "operationId": "whatsapp_webhook_webhooks_whatsapp_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
     "/webhook/whatsapp": {
       "get": {
         "tags": [
@@ -1083,6 +1805,56 @@
   },
   "components": {
     "schemas": {
+      "AckRequest": {
+        "properties": {
+          "acknowledged_by": {
+            "type": "string",
+            "title": "Acknowledged By"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source",
+            "default": "api"
+          }
+        },
+        "type": "object",
+        "required": [
+          "acknowledged_by"
+        ],
+        "title": "AckRequest"
+      },
+      "Body_register_caregiver_api_v1_caregivers_register_post": {
+        "properties": {
+          "profile": {
+            "type": "string",
+            "title": "Profile"
+          },
+          "document": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "binary"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document"
+          }
+        },
+        "type": "object",
+        "required": [
+          "profile"
+        ],
+        "title": "Body_register_caregiver_api_v1_caregivers_register_post"
+      },
       "BookingCancelRequest": {
         "properties": {
           "reason": {
@@ -1351,6 +2123,234 @@
         ],
         "title": "CareCategory"
       },
+      "CareCompassRequest": {
+        "properties": {
+          "message": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Message",
+            "description": "User input text (English / Hindi / Hinglish)"
+          },
+          "language": {
+            "type": "string",
+            "title": "Language",
+            "description": "'en' | 'hi' | 'hinglish'",
+            "default": "en"
+          },
+          "audience": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audience",
+            "description": "'elder' | 'youth' | 'adult' | 'general'",
+            "default": "general"
+          },
+          "age": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 130.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "conversation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conversation Id",
+            "description": "Reuse a session (multi-turn)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "message"
+        ],
+        "title": "CareCompassRequest"
+      },
+      "CareCompassResponse": {
+        "properties": {
+          "care_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Care Type",
+            "description": "ContractCareType value or null if out-of-scope"
+          },
+          "urgency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Urgency",
+            "description": "ContractUrgency value or null if out-of-scope"
+          },
+          "red_flags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Red Flags"
+          },
+          "reasoning": {
+            "type": "string",
+            "title": "Reasoning",
+            "default": ""
+          },
+          "emergency": {
+            "type": "boolean",
+            "title": "Emergency",
+            "default": false
+          },
+          "confidence": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence",
+            "default": 0.0
+          },
+          "in_scope": {
+            "type": "boolean",
+            "title": "In Scope",
+            "default": true
+          },
+          "redirect_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Redirect Message"
+          },
+          "conversation_id": {
+            "type": "string",
+            "title": "Conversation Id",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "CareCompassResponse"
+      },
+      "CaregiverPublicView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "care_category": {
+            "type": "string",
+            "title": "Care Category"
+          },
+          "skills": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Skills"
+          },
+          "qualifications": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Qualifications"
+          },
+          "languages": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Languages"
+          },
+          "latitude": {
+            "type": "number",
+            "title": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "title": "Longitude"
+          },
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "rating": {
+            "type": "number",
+            "title": "Rating",
+            "default": 4.5
+          },
+          "total_visits": {
+            "type": "integer",
+            "title": "Total Visits",
+            "default": 0
+          },
+          "available_slots": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Available Slots"
+          },
+          "verification_status": {
+            "type": "string",
+            "title": "Verification Status",
+            "default": "verified"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "care_category",
+          "latitude",
+          "longitude",
+          "address"
+        ],
+        "title": "CaregiverPublicView"
+      },
       "CaregiverRequestResponse": {
         "properties": {
           "id": {
@@ -1458,6 +2458,166 @@
           "action"
         ],
         "title": "CaregiverResponseSubmission"
+      },
+      "ChatRequest": {
+        "properties": {
+          "message": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Message"
+          },
+          "conversation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conversation Id",
+            "description": "Resume an existing conversation (any device). New UUID is created if omitted."
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id",
+            "description": "Authenticated user ID. Anonymous ephemeral ID is generated if omitted."
+          },
+          "language": {
+            "type": "string",
+            "title": "Language",
+            "description": "'en' | 'hi' | 'hinglish'",
+            "default": "en"
+          },
+          "location": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Location",
+            "description": "{'lat': float, 'lng': float, 'city': str} for caregiver proximity matching."
+          },
+          "profile": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Profile",
+            "description": "{'audience': str, 'age': int} for intake question personalisation."
+          }
+        },
+        "type": "object",
+        "required": [
+          "message"
+        ],
+        "title": "ChatRequest"
+      },
+      "ChatResponse": {
+        "properties": {
+          "reply": {
+            "type": "string",
+            "title": "Reply"
+          },
+          "quick_replies": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Quick Replies"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "conversation_id": {
+            "type": "string",
+            "title": "Conversation Id",
+            "default": ""
+          },
+          "turn_count": {
+            "type": "integer",
+            "title": "Turn Count",
+            "default": 0
+          },
+          "follow_up_question": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Follow Up Question"
+          },
+          "triage": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Triage"
+          },
+          "emergency": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Emergency"
+          },
+          "caregivers": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caregivers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reply",
+          "state"
+        ],
+        "title": "ChatResponse"
+      },
+      "ConnectBookingRequest": {
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "title": "Session Id"
+          },
+          "consent": {
+            "type": "boolean",
+            "title": "Consent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "session_id",
+          "consent"
+        ],
+        "title": "ConnectBookingRequest"
       },
       "EmergencySafetyPlan": {
         "properties": {
@@ -2283,6 +3443,39 @@
         ],
         "title": "RequestStatus"
       },
+      "SOSRequest": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "User Id"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category",
+            "default": "medical_emergency"
+          },
+          "severity": {
+            "type": "string",
+            "title": "Severity",
+            "default": "immediate"
+          },
+          "location": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Location"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "default": "sos_button"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id"
+        ],
+        "title": "SOSRequest"
+      },
       "ScoreBreakdown": {
         "properties": {
           "skill_match": {
@@ -2309,6 +3502,16 @@
             "type": "number",
             "title": "Rating Score",
             "default": 0.0
+          },
+          "review_tags_score": {
+            "type": "number",
+            "title": "Review Tags Score",
+            "default": 0.5
+          },
+          "response_rate": {
+            "type": "number",
+            "title": "Response Rate",
+            "default": 0.95
           }
         },
         "type": "object",
@@ -2473,6 +3676,22 @@
           "created_at"
         ],
         "title": "TriageAssessmentResponse"
+      },
+      "UpdateSlotsRequest": {
+        "properties": {
+          "slots": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Slots"
+          }
+        },
+        "type": "object",
+        "required": [
+          "slots"
+        ],
+        "title": "UpdateSlotsRequest"
       },
       "UrgencyLevel": {
         "type": "string",

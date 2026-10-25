@@ -10,7 +10,6 @@ Coverage:
   - Verifier gate: no diagnosis text in reasoning
   - Response schema completeness
 """
-import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app

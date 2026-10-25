@@ -1,17 +1,29 @@
-# Clinical Skill Ontology mapping symptoms & care types to required competencies
+# Clinical Skill Ontology
+# Maps symptoms and care_types to required clinical competencies.
+# Used by matching_engine.py: compute_skill_score() + care_type gate.
+#
+# Rules:
+#  - symptom_to_skills: keyword -> required skills (bonus scoring on match)
+#  - care_type_to_skills: care_type -> must-have skills for role compatibility gate
+#  - review_tags_positive: trusted review phrases that add rating bonus
+
 symptom_to_skills:
   fever:
     - vitals_monitoring
     - infection_control
+    - temperature_management
   cough:
     - respiratory_monitoring
     - nebulization
+    - sputum_assessment
   wound:
     - wound_dressing
     - asepsis
+    - infection_control
   injury:
     - basic_trauma
     - wound_dressing
+    - immobilisation
   iv_infusion:
     - iv_infusion
     - cannula_care
@@ -20,38 +32,93 @@ symptom_to_skills:
     - post_op_care
     - surgical_wound
     - vitals_monitoring
+    - drain_management
   catheter:
     - catheter_care
     - infection_control
+    - urological_monitoring
   elderly:
     - elderly_care
     - mobility_assistance
     - fall_prevention
+    - dementia_support
   child:
     - pediatric_care
     - child_vitals
+    - growth_monitoring
   physiotherapy:
     - physiotherapy
     - mobility_support
+    - exercise_therapy
   mental_health:
     - mental_health_counselling
     - crisis_deescalation
+    - active_listening
+  stroke:
+    - neurological_monitoring
+    - rehabilitation_exercises
+    - fall_prevention
+  diabetes:
+    - blood_sugar_monitoring
+    - dietary_counselling
+    - medication_admin
+  hypertension:
+    - vitals_monitoring
+    - blood_pressure_monitoring
+    - medication_admin
+  pain:
+    - pain_assessment
+    - palliative_support
+    - vitals_monitoring
 
+# Care-type role-compatibility gate:
+# A caregiver's skills must overlap with at least 1 skill here to pass the gate.
+# Zero overlap → skill_score capped at base (no bonus), NOT ineligible.
 care_type_to_skills:
   paramedic_home_visit:
     - basic_trauma
     - vitals_monitoring
     - triage_assessment
     - oxygen_admin
+    - aed_operation
   nurse:
     - wound_dressing
     - iv_infusion
     - medication_admin
     - catheter_care
+    - vitals_monitoring
+    - post_op_care
   gp_teleconsult:
     - clinical_history_taking
     - teleconsultation
+    - differential_diagnosis
   specialist:
     - specialist_evaluation
+    - advanced_diagnostics
   emergency_referral:
     - emergency_protocol
+    - trauma_management
+
+# Review tags: these are trusted positive phrases from patient feedback.
+# Used in compute_review_tags_score().
+review_tags_positive:
+  en:
+    - punctual
+    - professional
+    - gentle
+    - experienced
+    - patient
+    - caring
+    - thorough
+    - excellent
+    - highly recommend
+    - knowledgeable
+  hi:
+    - samay par aaye
+    - bahut achhe
+    - anubhavi
+    - sahayak
+    - dhyan se
+    - vishwasaniya
+    - ache se samjhaya
+    - bahut helpful

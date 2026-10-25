@@ -35,6 +35,9 @@ class ITriageAssessmentRepository(ABC):
     async def save(self, assessment: TriageAssessment) -> TriageAssessment:
         pass
 
+    async def create(self, assessment: TriageAssessment) -> TriageAssessment:
+        return await self.save(assessment)
+
     @abstractmethod
     async def get_by_case_id(self, case_id: str) -> Optional[TriageAssessment]:
         pass
@@ -44,6 +47,12 @@ class ICaregiverRepository(ABC):
     @abstractmethod
     async def save(self, profile: CaregiverProfile) -> CaregiverProfile:
         pass
+
+    async def create(self, profile: CaregiverProfile) -> CaregiverProfile:
+        return await self.save(profile)
+
+    async def update(self, profile: CaregiverProfile) -> CaregiverProfile:
+        return await self.save(profile)
 
     @abstractmethod
     async def get_by_id(self, caregiver_id: str) -> Optional[CaregiverProfile]:
@@ -56,6 +65,13 @@ class ICaregiverRepository(ABC):
     @abstractmethod
     async def list_all(self) -> List[CaregiverProfile]:
         pass
+
+    async def list_verified(self) -> List[CaregiverProfile]:
+        all_caregivers = await self.list_all()
+        return [
+            c for c in all_caregivers
+            if str(getattr(getattr(c, "verification_status", None), "value", getattr(c, "verification_status", ""))).lower() == "verified"
+        ]
 
 
 class IMatchingCampaignRepository(ABC):

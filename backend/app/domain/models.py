@@ -90,6 +90,8 @@ class ScoreBreakdown(BaseModel):
     availability_score: float = 0.0
     language_match: float = 0.0
     rating_score: float = 0.0
+    review_tags_score: float = 0.5   # 0.5 = neutral (no tags); >0.5 = positive
+    response_rate: float = 0.95      # historical accept-rate [0.0, 1.0]
 
 
 class MatchCandidate(BaseModel):

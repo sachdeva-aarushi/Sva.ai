@@ -60,6 +60,9 @@ class InMemoryTriageAssessmentRepository(ITriageAssessmentRepository):
             self._assessments[assessment.case_id] = assessment.model_copy(deep=True)
             return self._assessments[assessment.case_id].model_copy(deep=True)
 
+    async def create(self, assessment: TriageAssessment) -> TriageAssessment:
+        return await self.save(assessment)
+
     async def get_by_case_id(self, case_id: str) -> Optional[TriageAssessment]:
         async with self._lock:
             item = self._assessments.get(case_id)
@@ -75,6 +78,12 @@ class InMemoryCaregiverRepository(ICaregiverRepository):
         async with self._lock:
             self._caregivers[profile.id] = profile.model_copy(deep=True)
             return self._caregivers[profile.id].model_copy(deep=True)
+
+    async def create(self, profile: CaregiverProfile) -> CaregiverProfile:
+        return await self.save(profile)
+
+    async def update(self, profile: CaregiverProfile) -> CaregiverProfile:
+        return await self.save(profile)
 
     async def get_by_id(self, caregiver_id: str) -> Optional[CaregiverProfile]:
         async with self._lock:
@@ -93,6 +102,14 @@ class InMemoryCaregiverRepository(ICaregiverRepository):
     async def list_all(self) -> List[CaregiverProfile]:
         async with self._lock:
             return [c.model_copy(deep=True) for c in self._caregivers.values()]
+
+    async def list_verified(self) -> List[CaregiverProfile]:
+        async with self._lock:
+            return [
+                c.model_copy(deep=True)
+                for c in self._caregivers.values()
+                if str(getattr(getattr(c, "verification_status", None), "value", getattr(c, "verification_status", ""))).lower() == "verified"
+            ]
 
 
 class InMemoryMatchingCampaignRepository(IMatchingCampaignRepository):
